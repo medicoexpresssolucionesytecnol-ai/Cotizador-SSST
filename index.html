@@ -1,0 +1,1345 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Médico Express C.A. | Cotizador y Contratos SSST</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Fuente Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Iconos Lucide -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+          },
+          colors: {
+            brand: {
+              navy: '#0f2942',
+              blue: '#0284c7',
+              light: '#f0f9ff',
+              emerald: '#059669',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f1f5f9;
+      color: #1e293b;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Estilos de impresión profesionales (Carta) */
+    @media print {
+      @page {
+        size: letter;
+        margin: 14mm 15mm;
+      }
+      body {
+        background: #ffffff !important;
+        color: #000000 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .print-only-container {
+        box-shadow: none !important;
+        border: none !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        max-width: 100% !important;
+        width: 100% !important;
+      }
+      .page-break {
+        page-break-before: always;
+      }
+      .avoid-break {
+        page-break-inside: avoid;
+      }
+    }
+
+    /* Animaciones suaves */
+    .fade-in {
+      animation: fadeIn 0.25s ease-in-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body class="pb-24 md:pb-10">
+
+  <!-- NOTIFICACIÓN FLOTANTE (TOAST) -->
+  <div id="toast" class="no-print fixed top-4 right-4 left-4 md:left-auto md:w-96 z-50 transform transition-all duration-300 translate-y-[-150%] opacity-0">
+    <div class="bg-[#0f2942] text-white px-4 py-3.5 rounded-2xl shadow-xl border border-sky-700/40 flex items-center gap-3">
+      <div id="toast-icon" class="bg-sky-500/20 p-2 rounded-xl text-sky-300 shrink-0">
+        <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+      </div>
+      <div class="text-sm font-medium leading-snug" id="toast-message">Acción completada</div>
+    </div>
+  </div>
+
+  <!-- HEADER CORPORATIVO -->
+  <header class="no-print bg-[#0f2942] text-white sticky top-0 z-40 shadow-md">
+    <div class="max-w-5xl mx-auto px-4 py-3.5 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-400 to-sky-600 flex items-center justify-center shadow-inner shrink-0">
+          <i data-lucide="shield-plus" class="w-6 h-6 text-white"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold text-base md:text-lg tracking-tight leading-none">MÉDICO EXPRESS, C.A.</h1>
+            <span class="hidden sm:inline-block text-[10px] font-semibold uppercase tracking-wider bg-sky-500/20 text-sky-200 px-2 py-0.5 rounded-full border border-sky-400/30">SSST Tipo II</span>
+          </div>
+          <p class="text-[11px] text-slate-300 mt-1">RIF J-40843158-0 • Aliado Clínica Razetti 24/7</p>
+        </div>
+      </div>
+
+      <!-- NAVEGACIÓN DESKTOP -->
+      <nav class="hidden md:flex items-center gap-1.5 bg-slate-900/50 p-1 rounded-xl border border-slate-700/60">
+        <button onclick="switchTab('cotizar')" id="nav-desk-cotizar" class="nav-desk-btn px-4 py-2 rounded-lg text-sm font-medium transition-all flex items-center gap-2 bg-sky-600 text-white shadow">
+          <i data-lucide="calculator" class="w-4 h-4"></i>
+          <span>Cotizar Rápido</span>
+        </button>
+        <button onclick="switchTab('historial')" id="nav-desk-historial" class="nav-desk-btn px-4 py-2 rounded-lg text-sm font-medium text-slate-300 hover:text-white transition-all flex items-center gap-2">
+          <i data-lucide="folder-kanban" class="w-4 h-4"></i>
+          <span>Historial / CRM</span>
+          <span id="badge-count-desk" class="bg-slate-700 text-xs px-1.5 py-0.5 rounded-full">0</span>
+        </button>
+        <button onclick="switchTab('documento')" id="nav-desk-documento" class="nav-desk-btn px-4 py-2 rounded-lg text-sm font-medium text-slate-300 hover:text-white transition-all flex items-center gap-2">
+          <i data-lucide="file-signature" class="w-4 h-4"></i>
+          <span>Propuesta / Contrato</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- CONTENIDO PRINCIPAL -->
+  <main class="max-w-5xl mx-auto px-4 pt-5">
+
+    <!-- ========================================================= -->
+    <!-- PESTAÑA 1: COTIZAR RÁPIDO                                 -->
+    <!-- ========================================================= -->
+    <section id="tab-cotizar" class="fade-in space-y-5">
+      
+      <!-- TARJETA DE RESULTADO EN VIVO (STICKY TOP EN MÓVIL O DESTACADA) -->
+      <div class="bg-gradient-to-br from-[#0f2942] via-[#133657] to-[#0284c7] text-white rounded-3xl p-5 shadow-lg border border-sky-400/20">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-white/15">
+          <div class="flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span class="text-xs font-semibold uppercase tracking-wider text-sky-200">Cálculo Automático • Mancomunidad Tipo II</span>
+          </div>
+          <span id="display-correlativo" class="text-xs font-mono bg-white/10 px-2.5 py-1 rounded-lg text-sky-100">NUEVA COTIZACIÓN</span>
+        </div>
+
+        <!-- CONTROL DE TRABAJADORES -->
+        <div class="mt-4">
+          <label for="input-trabajadores" class="block text-xs font-medium text-sky-100 mb-2">Cantidad de Trabajadores Activos (1 a 231)</label>
+          <div class="flex items-center gap-3">
+            <button type="button" onclick="ajustarTrabajadores(-1)" class="w-12 h-12 rounded-2xl bg-white/15 hover:bg-white/25 active:scale-95 transition flex items-center justify-center text-white font-bold text-xl shrink-0">
+              <i data-lucide="minus" class="w-5 h-5"></i>
+            </button>
+            <div class="relative flex-1">
+              <input type="number" id="input-trabajadores" min="1" max="231" value="10" oninput="recalcularTodo()" class="w-full h-12 rounded-2xl bg-white text-[#0f2942] font-extrabold text-2xl text-center focus:outline-none focus:ring-4 focus:ring-sky-300 shadow-inner" />
+              <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-semibold text-slate-400 pointer-events-none">trab.</span>
+            </div>
+            <button type="button" onclick="ajustarTrabajadores(1)" class="w-12 h-12 rounded-2xl bg-white/15 hover:bg-white/25 active:scale-95 transition flex items-center justify-center text-white font-bold text-xl shrink-0">
+              <i data-lucide="plus" class="w-5 h-5"></i>
+            </button>
+          </div>
+          <!-- Accesos rápidos de nómina común -->
+          <div class="flex flex-wrap gap-1.5 mt-2.5">
+            <button type="button" onclick="setTrabajadores(6)" class="text-xs bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-lg transition">6 trab.</button>
+            <button type="button" onclick="setTrabajadores(15)" class="text-xs bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-lg transition">15 trab.</button>
+            <button type="button" onclick="setTrabajadores(25)" class="text-xs bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-lg transition">25 trab.</button>
+            <button type="button" onclick="setTrabajadores(40)" class="text-xs bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-lg transition">40 trab.</button>
+            <button type="button" onclick="setTrabajadores(80)" class="text-xs bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-lg transition">80 trab.</button>
+            <button type="button" onclick="setTrabajadores(150)" class="text-xs bg-white/10 hover:bg-white/20 px-2.5 py-1 rounded-lg transition">150 trab.</button>
+          </div>
+        </div>
+
+        <!-- MONTOS CALCULADOS -->
+        <div class="grid grid-cols-2 gap-3 mt-5">
+          <div class="bg-white/10 backdrop-blur-sm rounded-2xl p-3.5 border border-white/15">
+            <p class="text-[11px] uppercase tracking-wider text-sky-200 font-semibold">Inicial / PSST (Único)</p>
+            <p id="display-inicial" class="text-2xl sm:text-3xl font-extrabold text-white mt-1">$638,89</p>
+            <p id="sub-inicial" class="text-[11px] text-sky-200/80 mt-0.5">Tarifa oficial tabla</p>
+          </div>
+          <div class="bg-emerald-500/20 backdrop-blur-sm rounded-2xl p-3.5 border border-emerald-300/30">
+            <p class="text-[11px] uppercase tracking-wider text-emerald-200 font-semibold">Mensualidad Gestión</p>
+            <p id="display-mensualidad" class="text-2xl sm:text-3xl font-extrabold text-emerald-300 mt-1">$380,00</p>
+            <p id="sub-mensualidad" class="text-[11px] text-emerald-100/80 mt-0.5">Medicina + Seguridad</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- FORMULARIO DE DATOS DEL CLIENTE -->
+      <form id="form-cotizacion" onsubmit="event.preventDefault();" class="bg-white rounded-3xl p-5 md:p-6 shadow-sm border border-slate-200/80 space-y-5">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div class="flex items-center gap-2.5">
+            <div class="p-2 bg-sky-50 text-sky-600 rounded-xl">
+              <i data-lucide="building-2" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h2 class="font-bold text-slate-800 text-base">Datos de la Entidad de Trabajo</h2>
+              <p class="text-xs text-slate-500">Completa lo básico para cotizar; los datos legales se usan al generar el contrato.</p>
+            </div>
+          </div>
+          <button type="button" onclick="limpiarFormulario()" class="text-xs font-medium text-slate-500 hover:text-rose-600 flex items-center gap-1 px-2.5 py-1.5 rounded-xl hover:bg-rose-50 transition">
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            <span>Limpiar</span>
+          </button>
+        </div>
+
+        <input type="hidden" id="edit-id" value="" />
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Empresa -->
+          <div class="md:col-span-2">
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nombre o Razón Social de la Empresa *</label>
+            <input type="text" id="input-empresa" placeholder="Ej: FABRIMINE, C.A." required class="w-full px-3.5 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20" />
+          </div>
+
+          <!-- RIF -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">RIF de la Empresa *</label>
+            <input type="text" id="input-rif" placeholder="Ej: J-500332726" class="w-full px-3.5 py-3 rounded-xl border border-slate-300 text-sm uppercase focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20" />
+          </div>
+
+          <!-- Teléfono / WhatsApp -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Teléfono / WhatsApp del Cliente *</label>
+            <input type="tel" id="input-telefono" placeholder="Ej: 0424-9347802" class="w-full px-3.5 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20" />
+          </div>
+
+          <!-- Correo -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Correo Electrónico</label>
+            <input type="email" id="input-correo" placeholder="empresa@correo.com" class="w-full px-3.5 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20" />
+          </div>
+
+          <!-- Índole / Actividad -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Índole / Actividad Económica</label>
+            <input type="text" id="input-indole" placeholder="Ej: Metalmecánica, Comercio, Construcción..." class="w-full px-3.5 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20" />
+          </div>
+
+          <!-- Dirección Fiscal -->
+          <div class="md:col-span-2">
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Dirección Fiscal (Para Contrato)</label>
+            <input type="text" id="input-direccion" placeholder="Ej: Av. Atlántico, Parcela 77, Urb. El Tiamo, Puerto Ordaz, Edo. Bolívar" class="w-full px-3.5 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20" />
+          </div>
+
+          <!-- Persona Contacto -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Persona Contacto con el SSST</label>
+            <input type="text" id="input-contacto" placeholder="Ej: Ing. Carlos Pérez (RRHH)" class="w-full px-3.5 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20" />
+          </div>
+
+          <!-- Representante Legal -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Representante Legal (Para Contrato)</label>
+            <input type="text" id="input-representante" placeholder="Nombre y Apellido del Representante" class="w-full px-3.5 py-3 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20" />
+          </div>
+
+          <!-- Cédula Representante Legal -->
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Cédula del Representante Legal</label>
+            <input type="text" id="input-cedula" placeholder="Ej: V-15.371.546" class="w-full px-3.5 py-3 rounded-xl border border-slate-300 text-sm uppercase focus:outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-500/20" />
+          </div>
+        </div>
+
+        <!-- ACORDEÓN: TARIFA ESPECIAL / AJUSTE GERENCIAL -->
+        <div class="border border-slate-200 rounded-2xl overflow-hidden">
+          <button type="button" onclick="toggleAjusteGerencial()" class="w-full px-4 py-3 bg-slate-50 hover:bg-slate-100 flex items-center justify-between text-left transition">
+            <div class="flex items-center gap-2">
+              <i data-lucide="sliders-horizontal" class="w-4 h-4 text-amber-600"></i>
+              <span class="text-xs font-bold text-slate-700">Tarifa Especial / Ajuste Gerencial (Opcional)</span>
+            </div>
+            <i data-lucide="chevron-down" id="icon-ajuste" class="w-4 h-4 text-slate-500 transition-transform"></i>
+          </button>
+          <div id="panel-ajuste" class="hidden p-4 bg-amber-50/40 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Inicial Autorizado ($)</label>
+              <input type="number" step="0.01" id="input-inicial-especial" oninput="recalcularTodo()" placeholder="Dejar vacío para tarifa normal" class="w-full px-3 py-2.5 rounded-xl border border-amber-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-amber-400" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Mensualidad Autorizada ($)</label>
+              <input type="number" step="0.01" id="input-mensualidad-especial" oninput="recalcularTodo()" placeholder="Dejar vacío para tarifa normal" class="w-full px-3 py-2.5 rounded-xl border border-amber-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-amber-400" />
+            </div>
+            <p class="sm:col-span-2 text-[11px] text-slate-500">Si ingresas un monto aquí, sobrescribirá el cálculo automático de la tabla TARIFA.</p>
+          </div>
+        </div>
+
+        <!-- BOTONES DE ACCIÓN INMEDIATA -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+          <button type="button" onclick="guardarYVerPropuesta()" class="w-full py-3.5 px-5 rounded-2xl bg-[#0f2942] hover:bg-[#173b5e] active:scale-[0.99] text-white font-bold text-sm shadow-md flex items-center justify-center gap-2 transition">
+            <i data-lucide="file-check-2" class="w-5 h-5 text-sky-400"></i>
+            <span>Guardar y Ver Propuesta</span>
+          </button>
+
+          <button type="button" onclick="enviarWhatsAppDirecto()" class="w-full py-3.5 px-5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-bold text-sm shadow-md flex items-center justify-center gap-2 transition">
+            <i data-lucide="message-circle" class="w-5 h-5"></i>
+            <span>Enviar Resumen por WhatsApp</span>
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- PESTAÑA 2: HISTORIAL / CRM                                -->
+    <!-- ========================================================= -->
+    <section id="tab-historial" class="hidden fade-in space-y-4">
+      
+      <!-- CABECERA Y FILTROS -->
+      <div class="bg-white rounded-3xl p-4 md:p-5 shadow-sm border border-slate-200/80 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="font-bold text-slate-800 text-lg">Historial de Cotizaciones y Contratos</h2>
+            <p class="text-xs text-slate-500">Cuando el cliente apruebe, presiona <strong class="text-emerald-700">"Convertir a Contrato"</strong> para rellenar el convenio al instante.</p>
+          </div>
+          <button onclick="switchTab('cotizar'); limpiarFormulario();" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span>Nueva Cotización</span>
+          </button>
+        </div>
+
+        <!-- Buscador y Filtro de Estado -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+          <div class="sm:col-span-2 relative">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="search-crm" oninput="renderizarHistorial()" placeholder="Buscar por empresa, RIF o representante..." class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-sky-500" />
+          </div>
+          <select id="filter-estado" onchange="renderizarHistorial()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-medium text-slate-700 bg-white focus:outline-none focus:border-sky-500">
+            <option value="TODOS">Todos los estados</option>
+            <option value="PENDIENTE">Pendientes</option>
+            <option value="CONTRATO GENERADO">Contrato Generado</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- LISTADO DE TARJETAS -->
+      <div id="lista-cotizaciones" class="space-y-3">
+        <!-- Se renderiza dinámicamente con JS -->
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- PESTAÑA 3: PROPUESTA / CONTRATO (IMPRIMIBLE)              -->
+    <!-- ========================================================= -->
+    <section id="tab-documento" class="hidden fade-in space-y-4">
+      
+      <!-- BARRA DE HERRAMIENTAS DEL DOCUMENTO (NO SE IMPRIME) -->
+      <div class="no-print bg-white rounded-3xl p-4 shadow-sm border border-slate-200/80 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        
+        <!-- Selector de Cotización Activa -->
+        <div class="flex flex-col sm:flex-row sm:items-center gap-2 flex-1">
+          <label class="text-xs font-bold text-slate-500 uppercase whitespace-nowrap">Cliente:</label>
+          <select id="select-doc-cliente" onchange="cambiarClienteDocumento(this.value)" class="w-full sm:max-w-xs px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-slate-800 bg-slate-50 focus:outline-none focus:border-sky-500">
+          </select>
+        </div>
+
+        <!-- Alternador Propuesta vs Contrato -->
+        <div class="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200">
+          <button type="button" onclick="setModoDocumento('propuesta')" id="btn-modo-propuesta" class="flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-xs font-bold transition bg-[#0f2942] text-white shadow-sm">
+            Propuesta Comercial
+          </button>
+          <button type="button" onclick="setModoDocumento('contrato')" id="btn-modo-contrato" class="flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900">
+            Contrato Legal Tipo II
+          </button>
+        </div>
+
+        <!-- Botones Imprimir y WhatsApp -->
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="enviarWhatsAppDocumentoActivo()" class="px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
+            <i data-lucide="message-circle" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">WhatsApp</span>
+          </button>
+          <button type="button" onclick="window.print()" class="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition">
+            <i data-lucide="printer" class="w-4 h-4"></i>
+            <span>Imprimir / PDF</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- CONTENEDOR DEL DOCUMENTO IMPRIMIBLE -->
+      <div id="documento-imprimible" class="print-only-container bg-white rounded-3xl p-6 sm:p-10 md:p-12 shadow-md border border-slate-200 max-w-4xl mx-auto text-slate-800">
+        <!-- Se inyecta dinámicamente la Propuesta o el Contrato -->
+      </div>
+
+    </section>
+
+  </main>
+
+  <!-- NAVEGACIÓN INFERIOR FIJA PARA MÓVILES -->
+  <nav class="no-print md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 z-40 px-2 py-1.5 shadow-[0_-4px_15px_rgba(0,0,0,0.06)]">
+    <div class="grid grid-cols-3 gap-1">
+      <button onclick="switchTab('cotizar')" id="nav-mob-cotizar" class="nav-mob-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-[#0284c7] bg-sky-50 font-bold">
+        <i data-lucide="calculator" class="w-5 h-5"></i>
+        <span class="text-[11px] mt-0.5">Cotizar</span>
+      </button>
+      <button onclick="switchTab('historial')" id="nav-mob-historial" class="nav-mob-btn relative flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 font-medium">
+        <i data-lucide="folder-kanban" class="w-5 h-5"></i>
+        <span class="text-[11px] mt-0.5">Historial</span>
+        <span id="badge-count-mob" class="absolute top-1 right-6 bg-[#0f2942] text-white text-[10px] font-bold px-1.5 rounded-full">0</span>
+      </button>
+      <button onclick="switchTab('documento')" id="nav-mob-documento" class="nav-mob-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-500 font-medium">
+        <i data-lucide="file-signature" class="w-5 h-5"></i>
+        <span class="text-[11px] mt-0.5">Propuesta/Contrato</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- MODAL DE CONFIRMACIÓN PARA ELIMINAR -->
+  <div id="modal-confirmar" class="no-print hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+      <div class="flex items-center gap-3 text-rose-600">
+        <div class="p-2.5 bg-rose-100 rounded-2xl">
+          <i data-lucide="trash-2" class="w-6 h-6"></i>
+        </div>
+        <h3 class="font-bold text-slate-900 text-base">Eliminar Cotización</h3>
+      </div>
+      <p class="text-sm text-slate-600" id="modal-confirmar-texto">¿Seguro que deseas eliminar este registro del historial?</p>
+      <div class="grid grid-cols-2 gap-2.5 pt-2">
+        <button type="button" onclick="cerrarModalEliminar()" class="py-2.5 px-4 rounded-xl border border-slate-300 text-slate-700 font-semibold text-sm hover:bg-slate-50">Cancelar</button>
+        <button type="button" id="btn-confirmar-eliminar" class="py-2.5 px-4 rounded-xl bg-rose-600 text-white font-semibold text-sm hover:bg-rose-700">Sí, eliminar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- LÓGICA DE LA APLICACIÓN -->
+  <script>
+    // =========================================================================
+    // 1. MOTOR DE CÁLCULO DE TARIFAS (SEGÚN TABLA OFICIAL COTIZADOR 2027 SSST)
+    // =========================================================================
+    function calcularTarifaOficial(trabajadores) {
+      let n = parseInt(trabajadores, 10);
+      if (isNaN(n) || n < 1) n = 1;
+      if (n > 231) n = 231;
+
+      const D = 40;
+      const E = 15;
+
+      // Cálculo de B (Base Inicial/Mes)
+      let B = 150;
+      if (n >= 1 && n <= 19) B = 150;
+      else if (n >= 20 && n <= 29) B = 200;
+      else if (n >= 30 && n <= 40) B = 300;
+      else if (n >= 41 && n <= 70) B = 400;
+      else if (n >= 71 && n <= 100) B = 600;
+      else if (n >= 101 && n <= 130) B = 1000;
+      else if (n >= 131 && n <= 160) B = 1400;
+      else if (n >= 161 && n <= 199) B = 1700;
+      else if (n >= 200) B = 2000;
+
+      // Cálculo de C (Base Anual)
+      let C = 800;
+      if (n >= 1 && n <= 10) C = 800;
+      else if (n >= 11 && n <= 20) C = 1000;
+      else if (n >= 21 && n <= 40) C = 1200;
+      else if (n >= 41 && n <= 70) C = 1500;
+      else if (n >= 71 && n <= 120) C = 2000;
+      else if (n >= 121 && n <= 170) C = 2500;
+      else if (n >= 171) C = 3000;
+
+      const inicial = B + (C / 9) + (n * D);
+      const mensualidad = B + (C / 10) + (n * E);
+
+      return {
+        trabajadores: n,
+        inicial: Number(inicial.toFixed(2)),
+        mensualidad: Number(mensualidad.toFixed(2))
+      };
+    }
+
+    function formatearMoneda(valor) {
+      return '$' + Number(valor).toLocaleString('es-VE', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
+
+    // =========================================================================
+    // 2. ESTADO Y ALMACENAMIENTO (LOCALSTORAGE + EJEMPLOS PRECARGADOS)
+    // =========================================================================
+    const STORAGE_KEY = 'medico_express_ssst_cotizaciones_v1';
+    let cotizaciones = [];
+    let documentoActivoId = null;
+    let modoDocumento = 'propuesta'; // 'propuesta' | 'contrato'
+    let idAEliminar = null;
+
+    const ejemplosIniciales = [
+      {
+        id: 'cot-ejemplo-1',
+        correlativo: 'COT-2026-001',
+        fecha: '01/09/2026',
+        estado: 'CONTRATO GENERADO',
+        empresa: 'SURGRES, C.A.',
+        rif: 'J-40134960-9',
+        direccion: 'Av. Atlántico, Local Av. Atlántico Parcela Nro. 77, Urb. El Tiamo Ud. 310, Puerto Ordaz, Estado Bolívar',
+        telefono: '0414-8699636',
+        correo: 'administracion@surgres.com',
+        contacto: 'Rachid Tabet Abou Said',
+        representante: 'RACHID TABET ABOU SAID',
+        cedula: 'V-15.371.546',
+        indole: 'Comercial / Servicios Generales',
+        trabajadores: 6,
+        inicial: 350.00,
+        mensualidad: 250.00,
+        esEspecial: true
+      },
+      {
+        id: 'cot-ejemplo-2',
+        correlativo: 'COT-2026-002',
+        fecha: '03/12/2026',
+        estado: 'PENDIENTE',
+        empresa: 'FABRIMINE, C.A.',
+        rif: 'J-500332726',
+        direccion: 'Puerto Ordaz, Ciudad Guayana, Estado Bolívar',
+        telefono: '0422-6900042',
+        correo: 'contacto@fabrimine.com',
+        contacto: 'Gerencia de Operaciones',
+        representante: 'Representante Legal Fabrimine',
+        cedula: 'V-12.345.678',
+        indole: 'Fabricación y Equipos Mineros / Metalmecánica',
+        trabajadores: 40,
+        inicial: 2033.33,
+        mensualidad: 1020.00,
+        esEspecial: false
+      }
+    ];
+
+    function cargarDatos() {
+      try {
+        const guardado = localStorage.getItem(STORAGE_KEY);
+        if (guardado) {
+          cotizaciones = JSON.parse(guardado);
+        } else {
+          cotizaciones = [...ejemplosIniciales];
+          guardarEnStorage();
+        }
+      } catch (e) {
+        cotizaciones = [...ejemplosIniciales];
+      }
+      if (cotizaciones.length > 0 && !documentoActivoId) {
+        documentoActivoId = cotizaciones[0].id;
+      }
+      actualizarBadges();
+    }
+
+    function guardarEnStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(cotizaciones));
+      } catch (e) {
+        console.error('Error guardando en localStorage', e);
+      }
+      actualizarBadges();
+    }
+
+    function actualizarBadges() {
+      const total = cotizaciones.length;
+      document.getElementById('badge-count-desk').textContent = total;
+      document.getElementById('badge-count-mob').textContent = total;
+    }
+
+    // =========================================================================
+    // 3. NAVEGACIÓN Y NOTIFICACIONES
+    // =========================================================================
+    function switchTab(tabName) {
+      ['cotizar', 'historial', 'documento'].forEach(t => {
+        document.getElementById('tab-' + t).classList.add('hidden');
+        
+        // Estilos Desktop
+        const deskBtn = document.getElementById('nav-desk-' + t);
+        if (t === tabName) {
+          deskBtn.classList.add('bg-sky-600', 'text-white', 'shadow');
+          deskBtn.classList.remove('text-slate-300');
+        } else {
+          deskBtn.classList.remove('bg-sky-600', 'text-white', 'shadow');
+          deskBtn.classList.add('text-slate-300');
+        }
+
+        // Estilos Móvil
+        const mobBtn = document.getElementById('nav-mob-' + t);
+        if (t === tabName) {
+          mobBtn.classList.add('text-[#0284c7]', 'bg-sky-50', 'font-bold');
+          mobBtn.classList.remove('text-slate-500', 'font-medium');
+        } else {
+          mobBtn.classList.remove('text-[#0284c7]', 'bg-sky-50', 'font-bold');
+          mobBtn.classList.add('text-slate-500', 'font-medium');
+        }
+      });
+
+      document.getElementById('tab-' + tabName).classList.remove('hidden');
+
+      if (tabName === 'historial') {
+        renderizarHistorial();
+      } else if (tabName === 'documento') {
+        poblarSelectorClientes();
+        renderizarDocumento();
+      }
+
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    let toastTimeout;
+    function mostrarToast(mensaje, tipo = 'ok') {
+      const toast = document.getElementById('toast');
+      const msgEl = document.getElementById('toast-message');
+      msgEl.textContent = mensaje;
+
+      toast.classList.remove('translate-y-[-150%]', 'opacity-0');
+      toast.classList.add('translate-y-0', 'opacity-100');
+
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add('translate-y-[-150%]', 'opacity-0');
+        toast.classList.remove('translate-y-0', 'opacity-100');
+      }, 3200);
+    }
+
+    // =========================================================================
+    // 4. INTERACCIÓN DEL FORMULARIO DE COTIZACIÓN RÁPIDA
+    // =========================================================================
+    function ajustarTrabajadores(delta) {
+      const input = document.getElementById('input-trabajadores');
+      let val = parseInt(input.value, 10) || 1;
+      val = Math.min(231, Math.max(1, val + delta));
+      input.value = val;
+      recalcularTodo();
+    }
+
+    function setTrabajadores(cantidad) {
+      document.getElementById('input-trabajadores').value = cantidad;
+      recalcularTodo();
+    }
+
+    function toggleAjusteGerencial() {
+      const panel = document.getElementById('panel-ajuste');
+      const icon = document.getElementById('icon-ajuste');
+      panel.classList.toggle('hidden');
+      icon.classList.toggle('rotate-180');
+    }
+
+    function recalcularTodo() {
+      const n = document.getElementById('input-trabajadores').value;
+      const calc = calcularTarifaOficial(n);
+
+      const espIniRaw = document.getElementById('input-inicial-especial').value;
+      const espMenRaw = document.getElementById('input-mensualidad-especial').value;
+
+      const tieneEspIni = espIniRaw !== '' && !isNaN(parseFloat(espIniRaw));
+      const tieneEspMen = espMenRaw !== '' && !isNaN(parseFloat(espMenRaw));
+
+      const inicialFinal = tieneEspIni ? parseFloat(espIniRaw) : calc.inicial;
+      const mensualidadFinal = tieneEspMen ? parseFloat(espMenRaw) : calc.mensualidad;
+
+      document.getElementById('display-inicial').textContent = formatearMoneda(inicialFinal);
+      document.getElementById('display-mensualidad').textContent = formatearMoneda(mensualidadFinal);
+
+      document.getElementById('sub-inicial').textContent = tieneEspIni ? 'Tarifa especial autorizada' : 'Tarifa oficial tabla';
+      document.getElementById('sub-mensualidad').textContent = tieneEspMen ? 'Tarifa especial autorizada' : 'Medicina + Seguridad';
+
+      return {
+        trabajadores: calc.trabajadores,
+        inicial: inicialFinal,
+        mensualidad: mensualidadFinal,
+        esEspecial: tieneEspIni || tieneEspMen
+      };
+    }
+
+    function obtenerDatosFormulario() {
+      const empresa = document.getElementById('input-empresa').value.trim();
+      if (!empresa) {
+        mostrarToast('⚠️ Ingresa al menos el Nombre de la Empresa.', 'warn');
+        document.getElementById('input-empresa').focus();
+        return null;
+      }
+
+      const tarifas = recalcularTodo();
+      const editId = document.getElementById('edit-id').value;
+
+      return {
+        editId,
+        empresa,
+        rif: document.getElementById('input-rif').value.trim().toUpperCase() || 'Por suministrar',
+        telefono: document.getElementById('input-telefono').value.trim() || 'Por suministrar',
+        correo: document.getElementById('input-correo').value.trim() || 'Por suministrar',
+        indole: document.getElementById('input-indole').value.trim() || 'Servicios / Operaciones Generales',
+        direccion: document.getElementById('input-direccion').value.trim() || 'Puerto Ordaz, Municipio Caroní, Estado Bolívar',
+        contacto: document.getElementById('input-contacto').value.trim() || 'Gerencia / Recursos Humanos',
+        representante: document.getElementById('input-representante').value.trim() || 'REPRESENTANTE LEGAL',
+        cedula: document.getElementById('input-cedula').value.trim().toUpperCase() || 'V-00.000.000',
+        trabajadores: tarifas.trabajadores,
+        inicial: tarifas.inicial,
+        mensualidad: tarifas.mensualidad,
+        esEspecial: tarifas.esEspecial
+      };
+    }
+
+    function guardarCotizacionDesdeFormulario() {
+      const datos = obtenerDatosFormulario();
+      if (!datos) return null;
+
+      const hoy = new Date();
+      const fechaStr = hoy.toLocaleDateString('es-VE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+
+      if (datos.editId) {
+        const idx = cotizaciones.findIndex(c => c.id === datos.editId);
+        if (idx !== -1) {
+          cotizaciones[idx] = {
+            ...cotizaciones[idx],
+            ...datos
+          };
+          guardarEnStorage();
+          return cotizaciones[idx];
+        }
+      }
+
+      const numero = String(cotizaciones.length + 1).padStart(3, '0');
+      const nueva = {
+        id: 'cot-' + Date.now(),
+        correlativo: `COT-${hoy.getFullYear()}-${numero}`,
+        fecha: fechaStr,
+        estado: 'PENDIENTE',
+        ...datos
+      };
+
+      cotizaciones.unshift(nueva);
+      guardarEnStorage();
+      document.getElementById('edit-id').value = nueva.id;
+      document.getElementById('display-correlativo').textContent = nueva.correlativo;
+      return nueva;
+    }
+
+    function guardarYVerPropuesta() {
+      const guardada = guardarCotizacionDesdeFormulario();
+      if (!guardada) return;
+      documentoActivoId = guardada.id;
+      modoDocumento = 'propuesta';
+      mostrarToast(`✅ Cotización ${guardada.correlativo} guardada`);
+      switchTab('documento');
+    }
+
+    function limpiarFormulario() {
+      document.getElementById('form-cotizacion').reset();
+      document.getElementById('edit-id').value = '';
+      document.getElementById('input-trabajadores').value = 10;
+      document.getElementById('display-correlativo').textContent = 'NUEVA COTIZACIÓN';
+      recalcularTodo();
+    }
+
+    function editarCotizacion(id) {
+      const item = cotizaciones.find(c => c.id === id);
+      if (!item) return;
+
+      document.getElementById('edit-id').value = item.id;
+      document.getElementById('display-correlativo').textContent = item.correlativo;
+      document.getElementById('input-empresa').value = item.empresa;
+      document.getElementById('input-rif').value = item.rif === 'Por suministrar' ? '' : item.rif;
+      document.getElementById('input-telefono').value = item.telefono === 'Por suministrar' ? '' : item.telefono;
+      document.getElementById('input-correo').value = item.correo === 'Por suministrar' ? '' : item.correo;
+      document.getElementById('input-indole').value = item.indole;
+      document.getElementById('input-direccion').value = item.direccion;
+      document.getElementById('input-contacto').value = item.contacto;
+      document.getElementById('input-representante').value = item.representante === 'REPRESENTANTE LEGAL' ? '' : item.representante;
+      document.getElementById('input-cedula').value = item.cedula === 'V-00.000.000' ? '' : item.cedula;
+      document.getElementById('input-trabajadores').value = item.trabajadores;
+
+      if (item.esEspecial) {
+        document.getElementById('input-inicial-especial').value = item.inicial;
+        document.getElementById('input-mensualidad-especial').value = item.mensualidad;
+        document.getElementById('panel-ajuste').classList.remove('hidden');
+      } else {
+        document.getElementById('input-inicial-especial').value = '';
+        document.getElementById('input-mensualidad-especial').value = '';
+      }
+
+      recalcularTodo();
+      switchTab('cotizar');
+      mostrarToast(`Editando ${item.correlativo}`);
+    }
+
+    // =========================================================================
+    // 5. INTEGRACIÓN WHATSAPP FORMATEADO
+    // =========================================================================
+    function generarMensajeWhatsApp(item) {
+      const texto = `*PROPUESTA DE SERVICIO SSST MANCOMUNADO TIPO II* 🏥👷‍♂️
+*MÉDICO EXPRESS, C.A.* (Registro INPSASEL | Clínica Razetti 24/7)
+
+Estimados *${item.empresa}* (${item.rif}),
+Presentamos el resumen de inversión para la gestión integral de Seguridad y Salud en el Trabajo (LOPCYMAT / NT-03-2016 / NT-04-2023):
+
+👥 *Nómina evaluada:* ${item.trabajadores} trabajadores activos
+💵 *Inversión Inicial / PSST (Pago único):* ${formatearMoneda(item.inicial)}
+📆 *Mensualidad de Gestión Integral:* ${formatearMoneda(item.mensualidad)}
+
+✅ *Incluye:*
+• Elaboración y gestión del Programa de Seguridad y Salud en el Trabajo (PSST).
+• Evaluaciones médicas ocupacionales (Pre/Post empleo, Pre/Post vacacional, Post reposo).
+• Sistema de Vigilancia Epidemiológica e informes trimestrales.
+• Atención de emergencias laborales 24/7 en Clínica Quirúrgica Razetti C.A.
+• Inspecciones de seguridad industrial y acompañamiento ante INPSASEL.
+
+Quedamos atentos para formalizar el convenio.
+*Médico Express, C.A.* • Puerto Ordaz
+📞 0414-8699636 / 0424-9347802`;
+
+      return encodeURIComponent(texto);
+    }
+
+    function abrirWhatsAppConItem(item) {
+      let tel = (item.telefono || '').replace(/\D/g, '');
+      if (tel.startsWith('0')) {
+        tel = '58' + tel.substring(1);
+      }
+      const mensaje = generarMensajeWhatsApp(item);
+      const url = tel.length >= 10
+        ? `https://wa.me/${tel}?text=${mensaje}`
+        : `https://wa.me/?text=${mensaje}`;
+      window.open(url, '_blank');
+    }
+
+    function enviarWhatsAppDirecto() {
+      const guardada = guardarCotizacionDesdeFormulario();
+      if (!guardada) return;
+      abrirWhatsAppConItem(guardada);
+    }
+
+    function enviarWhatsAppPorId(id) {
+      const item = cotizaciones.find(c => c.id === id);
+      if (item) abrirWhatsAppConItem(item);
+    }
+
+    function enviarWhatsAppDocumentoActivo() {
+      const item = cotizaciones.find(c => c.id === documentoActivoId);
+      if (item) abrirWhatsAppConItem(item);
+    }
+
+    // =========================================================================
+    // 6. HISTORIAL / CRM Y CONVERSIÓN A CONTRATO ("PAM")
+    // =========================================================================
+    function renderizarHistorial() {
+      const contenedor = document.getElementById('lista-cotizaciones');
+      const query = (document.getElementById('search-crm').value || '').toLowerCase();
+      const filtro = document.getElementById('filter-estado').value;
+
+      const filtradas = cotizaciones.filter(c => {
+        const coincideTexto =
+          c.empresa.toLowerCase().includes(query) ||
+          c.rif.toLowerCase().includes(query) ||
+          c.representante.toLowerCase().includes(query) ||
+          c.correlativo.toLowerCase().includes(query);
+        const coincideEstado = filtro === 'TODOS' || c.estado === filtro;
+        return coincideTexto && coincideEstado;
+      });
+
+      if (filtradas.length === 0) {
+        contenedor.innerHTML = `
+          <div class="bg-white rounded-3xl p-8 text-center border border-slate-200">
+            <p class="text-slate-500 text-sm">No se encontraron cotizaciones con ese criterio.</p>
+          </div>
+        `;
+        return;
+      }
+
+      contenedor.innerHTML = filtradas.map(c => {
+        const esContrato = c.estado === 'CONTRATO GENERADO';
+        const badgeHtml = esContrato
+          ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200"><i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> CONTRATO GENERADO</span>`
+          : `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200"><i data-lucide="clock" class="w-3.5 h-3.5"></i> PENDIENTE</span>`;
+
+        return `
+          <div class="bg-white rounded-3xl p-4 sm:p-5 shadow-sm border ${esContrato ? 'border-emerald-300/80' : 'border-slate-200/80'} transition hover:shadow-md">
+            <div class="flex flex-wrap items-start justify-between gap-2 pb-3 border-b border-slate-100">
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-xs font-mono font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-md">${c.correlativo}</span>
+                  <span class="text-xs text-slate-400">${c.fecha}</span>
+                  ${badgeHtml}
+                </div>
+                <h3 class="font-extrabold text-slate-900 text-base sm:text-lg mt-1.5">${c.empresa}</h3>
+                <p class="text-xs text-slate-500">RIF: <strong class="text-slate-700">${c.rif}</strong> • Rep: ${c.representante}</p>
+              </div>
+
+              <div class="flex items-center gap-3 bg-slate-50 px-3.5 py-2 rounded-2xl border border-slate-200/70">
+                <div>
+                  <span class="block text-[10px] uppercase font-bold text-slate-400">Nómina</span>
+                  <span class="font-extrabold text-slate-800 text-sm">${c.trabajadores} trab.</span>
+                </div>
+                <div class="h-6 w-px bg-slate-200"></div>
+                <div>
+                  <span class="block text-[10px] uppercase font-bold text-slate-400">Inicial</span>
+                  <span class="font-extrabold text-[#0f2942] text-sm">${formatearMoneda(c.inicial)}</span>
+                </div>
+                <div class="h-6 w-px bg-slate-200"></div>
+                <div>
+                  <span class="block text-[10px] uppercase font-bold text-emerald-600">Mensual</span>
+                  <span class="font-extrabold text-emerald-700 text-sm">${formatearMoneda(c.mensualidad)}</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- BOTONES DE ACCIÓN -->
+            <div class="pt-3 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <button onclick="editarCotizacion('${c.id}')" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1 transition" title="Editar datos">
+                  <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                  <span>Editar</span>
+                </button>
+                <button onclick="verDocumento('${c.id}', 'propuesta')" class="px-3 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-semibold flex items-center gap-1 transition">
+                  <i data-lucide="file-text" class="w-3.5 h-3.5"></i>
+                  <span>Propuesta</span>
+                </button>
+                <button onclick="enviarWhatsAppPorId('${c.id}')" class="px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold flex items-center gap-1 transition">
+                  <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
+                  <span class="hidden sm:inline">WhatsApp</span>
+                </button>
+                <button onclick="solicitarEliminar('${c.id}')" class="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition" title="Eliminar">
+                  <i data-lucide="trash-2" class="w-4 h-4"></i>
+                </button>
+              </div>
+
+              <!-- BOTÓN ESTRELLA: CONVERTIR A CONTRATO -->
+              <button onclick="convertirAContrato('${c.id}')" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 text-white text-xs font-extrabold shadow-sm flex items-center justify-center gap-1.5 transition">
+                <i data-lucide="file-signature" class="w-4 h-4"></i>
+                <span>${esContrato ? 'Abrir Contrato Generado' : 'Convertir a Contrato'}</span>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    function convertirAContrato(id) {
+      const idx = cotizaciones.findIndex(c => c.id === id);
+      if (idx === -1) return;
+
+      cotizaciones[idx].estado = 'CONTRATO GENERADO';
+      guardarEnStorage();
+
+      documentoActivoId = id;
+      modoDocumento = 'contrato';
+      mostrarToast(`🎉 ¡Contrato generado para ${cotizaciones[idx].empresa}!`);
+      switchTab('documento');
+    }
+
+    function verDocumento(id, modo) {
+      documentoActivoId = id;
+      modoDocumento = modo;
+      switchTab('documento');
+    }
+
+    function solicitarEliminar(id) {
+      const item = cotizaciones.find(c => c.id === id);
+      if (!item) return;
+      idAEliminar = id;
+      document.getElementById('modal-confirmar-texto').textContent = `¿Deseas eliminar la cotización ${item.correlativo} de ${item.empresa}?`;
+      document.getElementById('modal-confirmar').classList.remove('hidden');
+    }
+
+    function cerrarModalEliminar() {
+      idAEliminar = null;
+      document.getElementById('modal-confirmar').classList.add('hidden');
+    }
+
+    document.getElementById('btn-confirmar-eliminar').addEventListener('click', () => {
+      if (idAEliminar) {
+        cotizaciones = cotizaciones.filter(c => c.id !== idAEliminar);
+        if (documentoActivoId === idAEliminar) {
+          documentoActivoId = cotizaciones.length > 0 ? cotizaciones[0].id : null;
+        }
+        guardarEnStorage();
+        renderizarHistorial();
+        mostrarToast('Cotización eliminada');
+      }
+      cerrarModalEliminar();
+    });
+
+    // =========================================================================
+    // 7. VISTA DE DOCUMENTO IMPRIMIBLE (PROPUESTA Y CONTRATO LEGAL 17 CLÁUSULAS)
+    // =========================================================================
+    function poblarSelectorClientes() {
+      const select = document.getElementById('select-doc-cliente');
+      if (cotizaciones.length === 0) {
+        select.innerHTML = '<option value="">Sin cotizaciones guardadas</option>';
+        return;
+      }
+      select.innerHTML = cotizaciones.map(c =>
+        `<option value="${c.id}" ${c.id === documentoActivoId ? 'selected' : ''}>${c.correlativo} — ${c.empresa} (${c.trabajadores} trab.)</option>`
+      ).join('');
+    }
+
+    function cambiarClienteDocumento(id) {
+      documentoActivoId = id;
+      renderizarDocumento();
+    }
+
+    function setModoDocumento(modo) {
+      modoDocumento = modo;
+      const btnProp = document.getElementById('btn-modo-propuesta');
+      const btnCont = document.getElementById('btn-modo-contrato');
+
+      if (modo === 'propuesta') {
+        btnProp.classList.add('bg-[#0f2942]', 'text-white', 'shadow-sm');
+        btnProp.classList.remove('text-slate-600');
+        btnCont.classList.remove('bg-[#0f2942]', 'text-white', 'shadow-sm');
+        btnCont.classList.add('text-slate-600');
+      } else {
+        btnCont.classList.add('bg-[#0f2942]', 'text-white', 'shadow-sm');
+        btnCont.classList.remove('text-slate-600');
+        btnProp.classList.remove('bg-[#0f2942]', 'text-white', 'shadow-sm');
+        btnProp.classList.add('text-slate-600');
+      }
+      renderizarDocumento();
+    }
+
+    function renderizarDocumento() {
+      const contenedor = document.getElementById('documento-imprimible');
+      const item = cotizaciones.find(c => c.id === documentoActivoId) || cotizaciones[0];
+
+      // Actualizar botones visuales de modo
+      const btnProp = document.getElementById('btn-modo-propuesta');
+      const btnCont = document.getElementById('btn-modo-contrato');
+      if (modoDocumento === 'propuesta') {
+        btnProp.classList.add('bg-[#0f2942]', 'text-white', 'shadow-sm');
+        btnProp.classList.remove('text-slate-600');
+        btnCont.classList.remove('bg-[#0f2942]', 'text-white', 'shadow-sm');
+        btnCont.classList.add('text-slate-600');
+      } else {
+        btnCont.classList.add('bg-[#0f2942]', 'text-white', 'shadow-sm');
+        btnCont.classList.remove('text-slate-600');
+        btnProp.classList.remove('bg-[#0f2942]', 'text-white', 'shadow-sm');
+        btnProp.classList.add('text-slate-600');
+      }
+
+      if (!item) {
+        contenedor.innerHTML = `<p class="text-center text-slate-500 py-10">Crea una cotización primero para visualizar la propuesta o el contrato.</p>`;
+        return;
+      }
+
+      if (modoDocumento === 'propuesta') {
+        contenedor.innerHTML = generarHTMLPropuesta(item);
+      } else {
+        contenedor.innerHTML = generarHTMLContrato(item);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // PLANTILLA HTML: PROPUESTA TÉCNICA Y ECONÓMICA
+    // -------------------------------------------------------------------------
+    function generarHTMLPropuesta(c) {
+      return `
+        <div class="space-y-6 text-xs sm:text-sm leading-relaxed">
+          <!-- MEMBRETE CORPORATIVO -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b-2 border-[#0f2942] pb-4">
+            <div>
+              <h1 class="text-xl sm:text-2xl font-extrabold text-[#0f2942] tracking-tight">MÉDICO EXPRESS, C.A.</h1>
+              <p class="text-xs font-semibold text-sky-700">SERVICIO MANCOMUNADO DE SEGURIDAD Y SALUD EN EL TRABAJO (TIPO II)</p>
+              <p class="text-[11px] text-slate-500 mt-0.5">RIF: J-40843158-0 • Registro INPSASEL • Permiso Sanitario SACS PSN° BOL-AMB-000021226</p>
+              <p class="text-[11px] text-slate-500">Calle Caura, Torre Colón, Nivel Mezanina, Local 07, Alta Vista, Puerto Ordaz, Edo. Bolívar</p>
+            </div>
+            <div class="sm:text-right bg-slate-50 px-3.5 py-2.5 rounded-xl border border-slate-200 shrink-0">
+              <p class="text-[10px] font-bold uppercase text-slate-400">Propuesta Comercial</p>
+              <p class="font-mono font-extrabold text-[#0f2942] text-sm">${c.correlativo}</p>
+              <p class="text-[11px] text-slate-600">Fecha: ${c.fecha}</p>
+            </div>
+          </div>
+
+          <!-- DATOS DEL SOLICITANTE -->
+          <div class="avoid-break">
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-[#0f2942] bg-sky-50 px-3 py-1.5 rounded-lg border-l-4 border-sky-600 mb-2.5">1. Información de la Entidad de Trabajo Solicitante</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-2 bg-slate-50/70 p-4 rounded-xl border border-slate-200 text-xs">
+              <div><span class="font-bold text-slate-600">Razón Social:</span> <span class="font-bold text-slate-900">${c.empresa}</span></div>
+              <div><span class="font-bold text-slate-600">RIF:</span> ${c.rif}</div>
+              <div class="sm:col-span-2"><span class="font-bold text-slate-600">Dirección Fiscal:</span> ${c.direccion}</div>
+              <div><span class="font-bold text-slate-600">Teléfonos / WhatsApp:</span> ${c.telefono}</div>
+              <div><span class="font-bold text-slate-600">Correo Electrónico:</span> ${c.correo}</div>
+              <div><span class="font-bold text-slate-600">Representante Legal:</span> ${c.representante} (${c.cedula})</div>
+              <div><span class="font-bold text-slate-600">Contacto SSST:</span> ${c.contacto}</div>
+              <div><span class="font-bold text-slate-600">Índole / Actividad:</span> ${c.indole}</div>
+              <div><span class="font-bold text-slate-600">Trabajadores Activos:</span> <span class="font-extrabold text-sky-700">${c.trabajadores} trabajadores</span></div>
+            </div>
+          </div>
+
+          <!-- ESTRUCTURA DE INVERSIÓN -->
+          <div class="avoid-break">
+            <h2 class="text-xs font-extrabold uppercase tracking-wider text-[#0f2942] bg-sky-50 px-3 py-1.5 rounded-lg border-l-4 border-sky-600 mb-2.5">2. Estructura Económica del Servicio Integral SSST (Tipo II)</h2>
+            <div class="overflow-hidden rounded-xl border border-slate-300">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="bg-[#0f2942] text-white">
+                    <th class="py-2.5 px-3 font-bold">Concepto del Servicio</th>
+                    <th class="py-2.5 px-3 font-bold text-center">Nómina</th>
+                    <th class="py-2.5 px-3 font-bold text-right">Inversión (USD)</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200">
+                  <tr>
+                    <td class="py-3 px-3">
+                      <p class="font-bold text-slate-900">Inversión Inicial de Arranque y Elaboración del PSST</p>
+                      <p class="text-[11px] text-slate-500">Levantamiento técnico inicial, diagnóstico de procesos peligrosos, matriz IPER, estructura del PSST (NT-04-2023) y formalización ante INPSASEL. (Pago único).</p>
+                    </td>
+                    <td class="py-3 px-3 text-center font-semibold">${c.trabajadores} trab.</td>
+                    <td class="py-3 px-3 text-right font-extrabold text-sm text-[#0f2942]">${formatearMoneda(c.inicial)}</td>
+                  </tr>
+                  <tr class="bg-emerald-50/40">
+                    <td class="py-3 px-3">
+                      <p class="font-bold text-slate-900">Gestión Mensual Recurrente (Medicina Laboral + Seguridad Industrial)</p>
+                      <p class="text-[11px] text-slate-500">Evaluaciones médicas ocupacionales periódicas, vigilancia epidemiológica, visitas técnicas de seguridad, asesoría al CSSL y cobertura de emergencias laborales 24/7.</p>
+                    </td>
+                    <td class="py-3 px-3 text-center font-semibold">${c.trabajadores} trab.</td>
+                    <td class="py-3 px-3 text-right font-extrabold text-sm text-emerald-700">${formatearMoneda(c.mensualidad)} / mes</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- ALCANCE DE SALUD Y SEGURIDAD -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 avoid-break">
+            <div class="border border-slate-200 rounded-xl p-4 space-y-2">
+              <h3 class="font-extrabold text-[#0f2942] text-xs uppercase border-b border-slate-100 pb-1.5">A. Área de Medicina Ocupacional y Urgencias 24/7</h3>
+              <ul class="list-disc pl-4 space-y-1 text-[11px] text-slate-700">
+                <li><strong>Evaluaciones Médicas Ocupacionales:</strong> Pre-empleo, Pre-vacacional, Post-vacacional, Post-empleo, Post-reposo médico y reubicación (incluye examen físico integral, goniometría, agudeza visual Snellen y certificado de aptitud).</li>
+                <li><strong>Vigilancia Epidemiológica:</strong> Custodia de historias médicas ocupacionales e informes trimestrales exigidos por INPSASEL (NT-03-2016).</li>
+                <li><strong>Atención de Primeros Auxilios y Urgencias 24/7 (Clínica Quirúrgica Razetti C.A.):</strong> Consultas médicas generales sin límite de uso, sala de urgencias 24 horas, honorarios médicos por emergencia (traumatología, medicina interna, cirugía), laboratorio/rayos X/ecografía por emergencia, curas hasta 30 puntos y asistencia médica en domicilio por accidente laboral.</li>
+              </ul>
+            </div>
+
+            <div class="border border-slate-200 rounded-xl p-4 space-y-2">
+              <h3 class="font-extrabold text-[#0f2942] text-xs uppercase border-b border-slate-100 pb-1.5">B. Área de Seguridad Industrial (NT-04-2023)</h3>
+              <ul class="list-disc pl-4 space-y-1 text-[11px] text-slate-700">
+                <li><strong>Programa de Seguridad y Salud en el Trabajo (PSST):</strong> Elaboración y actualización conforme a la Norma Técnica NT-04-2023 y Guía Técnica INPSASEL.</li>
+                <li><strong>Evaluación de Riesgos:</strong> Levantamiento de puestos de trabajo, identificación de procesos peligrosos, flujogramas, mapas de riesgo y planos de señalización.</li>
+                <li><strong>Gestión del CSSL y Formación:</strong> Acompañamiento técnico al Comité de Seguridad y Salud Laboral, inspecciones periódicas de planta, investigación de accidentes (NT-02-2008) y Plan Anual de Formación en SSST.</li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- NOTAS COMERCIALES -->
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-[11px] text-slate-600 space-y-1 avoid-break">
+            <p class="font-bold text-slate-800">Notas Comerciales y Operativas:</p>
+            <p>• Los montos indicados corresponden a la gestión integral del SSST Mancomunado Tipo II para la nómina declarada. Los exámenes paraclínicos especiales (audiometrías, espirometrías, radiografías ocupacionales, perfiles especiales según riesgo del puesto), formación certificada de brigadas, adquisición de EPP y aranceles externos se cotizan de forma adicional según requerimiento.</p>
+            <p>• Validez de la presente propuesta: Quince (15) días continuos a partir de su emisión.</p>
+          </div>
+
+          <!-- PIE Y FIRMA -->
+          <div class="pt-4 flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4 border-t border-slate-200 avoid-break">
+            <div class="text-[11px] text-slate-500">
+              <p class="font-bold text-slate-700">Canales de Atención Comercial y Técnica:</p>
+              <p>Teléfonos: 0424-9347802 / 0414-8699636</p>
+              <p>Correos: csstmedicoexpress@gmail.com | medicoexpressadmision1@gmail.com</p>
+            </div>
+            <div class="text-center sm:text-right">
+              <div class="w-48 border-b border-slate-800 mb-1 ml-auto"></div>
+              <p class="font-bold text-xs text-[#0f2942]">MÉDICO EXPRESS, C.A.</p>
+              <p class="text-[11px] text-slate-500">Dirección General / Gerencia SSST</p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // PLANTILLA HTML: CONVENIO / CONTRATO LEGAL COMPLETO (17 CLÁUSULAS)
+    // -------------------------------------------------------------------------
+    function generarHTMLContrato(c) {
+      const hoy = new Date();
+      const unAno = new Date(hoy.getFullYear() + 1, hoy.getMonth(), hoy.getDate());
+      const meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+      const diaStr = String(hoy.getDate()).padStart(2, '0');
+      const mesStr = meses[hoy.getMonth()];
+      const anoStr = hoy.getFullYear();
+
+      const fechaInicio = `${diaStr} de ${mesStr} de ${anoStr}`;
+      const fechaFin = `${String(unAno.getDate()).padStart(2, '0')} de ${meses[unAno.getMonth()]} de ${unAno.getFullYear()}`;
+      const trabPad = String(c.trabajadores).padStart(2, '0');
+
+      return `
+        <div class="space-y-4 text-[11.5px] leading-relaxed text-justify text-slate-900">
+          
+          <!-- ENCABEZADO DEL CONTRATO -->
+          <div class="text-center border-b-2 border-slate-900 pb-3 mb-4">
+            <p class="text-[10px] font-bold uppercase tracking-widest text-slate-500">Contrato del Sistema de Gestión SSST • Servicio Mancomunado Tipo II</p>
+            <h1 class="text-sm sm:text-base font-extrabold uppercase tracking-wide mt-1">CONVENIO DE GESTIÓN Y PRESTACIÓN DE SERVICIOS DE SEGURIDAD Y SALUD EN EL TRABAJO</h1>
+            <h2 class="text-xs sm:text-sm font-bold uppercase text-[#0f2942]">SERVICIO MANCOMUNADO DE SEGURIDAD Y SALUD LABORAL (TIPO II)</h2>
+          </div>
+
+          <!-- COMPARECENCIA -->
+          <p>
+            Entre por una parte, <strong>MÉDICO EXPRESS, C.A.</strong>, sociedad mercantil domiciliada en Puerto Ordaz, Municipio Caroní del Estado Bolívar, inscrita ante el Registro Mercantil Primero de la Circunscripción Judicial del Estado Bolívar bajo el N° 28, Tomo 86-A de 2016, Expediente N° 303-33852, e inscrita en el Registro de Información Fiscal con el <strong>RIF N° J-40843158-0</strong>, especializada en la prestación de servicios interempresariales e integrales de seguridad y salud en el trabajo, con domicilio fiscal ubicado en la Calle Caura, Torre Colón, Local N° 07, Alta Vista, Puerto Ordaz, Estado Bolívar, representada en este acto por su Presidente, el ciudadano <strong>DENNI SIMON FIGUERA</strong>, venezolano, mayor de edad, titular de la cédula de identidad <strong>N° V-9.903.311</strong>, de este domicilio, parte que en lo sucesivo y a los efectos de este contrato se denominará simplemente <strong>MÉDICO EXPRESS, C.A.</strong>; y por la otra parte, la Entidad de Trabajo <strong>${c.empresa.toUpperCase()}</strong>, inscrita en el Registro de Información Fiscal con el <strong>RIF N° ${c.rif}</strong>, con dirección fiscal en <strong>${c.direccion}</strong>, representada en este acto por el ciudadano(a) <strong>${c.representante.toUpperCase()}</strong>, venezolano(a), mayor de edad, titular de la cédula de identidad <strong>N° ${c.cedula}</strong>, de este domicilio, quien actúa en su carácter de Representante Legal, parte que en lo adelante se denominará <strong>LA ENTIDAD DE TRABAJO</strong>; se ha convenido en celebrar el presente Contrato de Servicios de Seguridad y Salud Ocupacional, sujeto a las siguientes cláusulas y estipulaciones:
+          </p>
+
+          <p>
+            <strong>CLÁUSULA PRIMERA: OBJETO DEL CONTRATO Y MARCO LEGAL REGULATORIO.</strong> MÉDICO EXPRESS, C.A. prestará los servicios especializados de administración, asesoría legal-técnica y gestión operativa del Servicio de Seguridad y Salud en el Trabajo (SSST) Mancomunado Tipo II a favor de LA ENTIDAD DE TRABAJO, de conformidad con lo establecido en la Ley Orgánica de Prevención, Condiciones y Medio Ambiente de Trabajo (LOPCYMAT), su Reglamento Parcial, las Normas Técnicas INPSASEL NT-02-2008 (Declaración de Enfermedad Ocupacional), NT-03-2016 (Servicios de Seguridad y Salud en el Trabajo) y NT-04-2023 (Programa de Seguridad y Salud en el Trabajo), y demás disposiciones legales, reglamentarias y sub-legales aplicables. Asimismo, LA ENTIDAD DE TRABAJO autoriza expresamente a MÉDICO EXPRESS, C.A. para la gestión, tramitación y formalización del correspondiente registro del SSST Mancomunado Tipo II ante el Instituto Nacional de Prevención, Salud y Seguridad Laborales (INPSASEL).
+          </p>
+
+          <div>
+            <p>
+              <strong>CLÁUSULA SEGUNDA: HORARIOS, VISITAS TÉCNICAS Y FUNCIONES DEL SERVICIO (ART. 40 LOPCYMAT).</strong> MÉDICO EXPRESS, C.A. garantiza la ejecución técnica de las actividades preventivas de seguridad y salud laboral mediante profesionales debidamente registrados ante el INPSASEL, en un horario de atención y asesoría de lunes a viernes desde las 07:00 a.m. hasta las 05:00 p.m. LA ENTIDAD DE TRABAJO se compromete formalmente a dar estricto cumplimiento al cronograma de visitas técnicas programadas y a mantener actualizado el Programa de Seguridad y Salud en el Trabajo (PSST). En el marco de esta relación, MÉDICO EXPRESS, C.A. brindará el acompañamiento técnico y médico especializado para dar cumplimiento a las funciones contempladas en el Artículo 40 de la LOPCYMAT, a saber:
+            </p>
+            <ul class="list-disc pl-5 mt-1.5 space-y-0.5 text-[11px]">
+              <li>Asegurar la protección de los trabajadores y trabajadoras contra toda condición que perjudique su salud producto de la actividad laboral y de las condiciones en que ésta se efectúa.</li>
+              <li>Promover y mantener el nivel más elevado posible de bienestar físico, mental y social de los trabajadores y trabajadoras.</li>
+              <li>Identificar, evaluar y proponer los correctivos que permitan controlar las condiciones y medio ambiente de trabajo que puedan afectar la salud física y mental en el centro de trabajo, así como su posible incidencia en el entorno exterior o familiar.</li>
+              <li>Asesorar tanto a los empleadores/empleadoras como a los trabajadores/trabajadoras en materia de seguridad y salud en el trabajo.</li>
+              <li>Vigilar la salud de los trabajadores en relación con el trabajo prestado y suministrar oportunamente los informes, exámenes y análisis clínicos o paraclínicos practicados.</li>
+              <li>Asegurar el cumplimiento del disfrute efectivo de las vacaciones y el descanso de la faena diaria.</li>
+              <li>Desarrollar y mantener un Sistema de Vigilancia Epidemiológica de accidentes de trabajo, enfermedades ocupacionales y de la utilización del tiempo libre y descanso.</li>
+              <li>Reportar e investigar los accidentes de trabajo y enfermedades ocupacionales ante el INPSASEL de conformidad con la ley.</li>
+              <li>Desarrollar programas de promoción de la seguridad y salud, prevención de accidentes, recreación, descanso y turismo social.</li>
+              <li>Organizar los sistemas de primeros auxilios, transporte de lesionados, atención médica de emergencia y planes de contingencia.</li>
+              <li>Evaluar las condiciones de nuevas instalaciones o remodelación de puestos de trabajo antes de iniciar su funcionamiento operativo.</li>
+              <li>Elaborar la propuesta del Programa de Seguridad y Salud en el Trabajo (PSST) y someterlo a consideración del Comité de Seguridad y Salud Laboral (CSSL) para su aprobación y registro ante INPSASEL.</li>
+              <li>Participar en la elaboración de los planes de formación técnica de los trabajadores y garantizar la cobertura de evaluaciones médicas ocupacionales preventivas: <strong>Pre-empleo y Pre-vacacionales</strong> (examen médico físico integral, goniometría, agudeza visual con método Snellen, hematología completa, glicemia, colesterol total, triglicéridos y orina); <strong>Post-vacacional, Post-empleo, Post-reposo médico y Reubicación</strong> (examen médico físico integral, goniometría y agudeza visual con método Snellen).</li>
+              <li><strong>Servicio de vigilancia epidemiológica:</strong> Programa, elaboración de informe trimestral y custodia de expediente médico.</li>
+              <li><strong>Programa de sistema de Primeros Auxilios médicos:</strong> Consultas médicas generales sin límites de uso; asistencia médica inmediata en la sala de urgencia de nuestra clínica aliada (Clínica Quirúrgica Razetti C.A.) las 24 horas (incluyendo honorarios médicos generales, traumatólogos, internistas, cirujanos y ginecólogos por emergencia; laboratorio, ecografía y rayos X por emergencias 24 horas; curas de heridas hasta 30 puntos de sutura; asistencia médica en domicilio por accidente laboral y orientación médica telefónica 24/7). Con la contratación se entrega un manual de usuario del servicio SST, el cual forma parte integral del contrato.</li>
+            </ul>
+          </div>
+
+          <p>
+            <strong>CLÁUSULA TERCERA: TRABAJADORES ACTIVOS Y CONTROL DE AFILIACIÓN.</strong> Se consideran trabajadores amparados bajo la cobertura de este convenio únicamente aquellos inscritos y registrados formalmente en el sistema de MÉDICO EXPRESS, C.A. A tal fin, LA ENTIDAD DE TRABAJO tiene la obligación estricta de notificar por escrito, vía correo electrónico a la dirección <strong>medicoexpressadmision1@gmail.com</strong> o mediante comunicación física formal, cada ingreso, egreso o novedad de su personal, remitiéndolos oportunamente a sus evaluaciones médicas de aptitud (pre y post vacacional, pre y post empleo), según lo exige la NT-03-2016. El incumplimiento o la omisión de esta notificación por parte de LA ENTIDAD DE TRABAJO eximirá de manera absoluta a MÉDICO EXPRESS, C.A. de cualquier responsabilidad administrativa o sancionatoria derivada de la falta de control ocupacional.
+          </p>
+
+          <p>
+            <strong>CLÁUSULA CUARTA: ADSCRIPCIÓN A LA MÁXIMA INSTANCIA DE DIRECCIÓN.</strong> De conformidad con el Artículo 6 de la Norma Técnica NT-03-2016, las partes ratifican que el Servicio de Seguridad y Salud en el Trabajo depende funcionalmente de la máxima instancia de dirección de LA ENTIDAD DE TRABAJO. Sus decisiones e instrucciones técnicas son de carácter vinculante u obligatorio para el patrono, sus representantes y el personal. A tal efecto, la representación legal de LA ENTIDAD DE TRABAJO otorgará la correspondiente autorización o poder de representación a la persona designada para interactuar con el SSST.
+          </p>
+
+          <p>
+            <strong>CLÁUSULA QUINTA: INDEPENDENCIA PROFESIONAL DEL EQUIPO MULTIDISCIPLINARIO.</strong> En estricto apego al Artículo 7 de la NT-03-2016, los profesionales e integrantes del equipo multidisciplinario de MÉDICO EXPRESS, C.A. gozarán de total autonomía e independencia técnica y profesional. LA ENTIDAD DE TRABAJO, sus directivos, delegados o trabajadores se abstendrán de ejercer cualquier clase de presión, coacción o injerencia sobre las opiniones, diagnósticos y decisiones técnicas emitidas por el personal del servicio en el ejercicio de sus funciones legales.
+          </p>
+
+          <p>
+            <strong>CLÁUSULA SEXTA: SUMINISTRO DE INFORMACIÓN Y NOTIFICACIÓN DE MEDIDAS PREVENTIVAS.</strong> Con base en el Artículo 9 de la NT-03-2016, todas las dependencias de LA ENTIDAD DE TRABAJO, en especial la Gerencia de Gestión Humana o Recursos Humanos, están obligadas a suministrar en forma expedita toda la información requerida por el SSST para el cumplimiento de sus labores preventivas. Asimismo, las medidas preventivas o correctivas propuestas por el servicio deberán ser notificadas por escrito al patrono, a los Delegados/Delegadas de Prevención y a los trabajadores involucrados. LA ENTIDAD DE TRABAJO dispondrá de un lapso máximo de quince (15) días hábiles para dar respuesta por escrito sobre la ejecución de la medida, salvo en casos de amenaza inminente a la vida, salud o integridad física, en los cuales la respuesta y ejecución deberá ser inmediata. En caso de negativa patronal ante una medida sugerida, esta deberá ser debidamente fundamentada y motivada por escrito ante los Delegados de Prevención y trabajadores afectados.
+          </p>
+
+          <p>
+            <strong>CLÁUSULA SÉPTIMA: COORDINACIÓN TÉCNICA DEL SERVICIO Y CANALES DE COMUNICACIÓN.</strong> El SSST Mancomunado contará con un profesional responsable de la Gerencia y Coordinación General, encargado de garantizar el funcionamiento operativo y articular las acciones entre las partes. Para toda comunicación, requerimiento formal, notificación o solicitud de servicio, las partes establecen formalmente como canales válidos el correo electrónico: <strong>csstmedicoexpress@gmail.com</strong> y las líneas telefónicas: <strong>0414-8699636</strong>.
+          </p>
+
+          <p>
+            <strong>CLÁUSULA OCTAVA: DÍAS NO LABORABLES Y SERVICIOS EXCEPCIONALES.</strong> Las actividades médicas y operativas presenciales del componente de salud suspenderán formalmente sus actividades durante los días sábados, domingos, feriados nacionales y días decretados como no laborables por el Ejecutivo Nacional o Municipal, incluyendo expresamente: 01 de enero, Lunes y Martes de Carnaval, Jueves y Viernes Santo, 11 y 19 de abril, 01 de mayo, 24 de junio, 05 y 24 de julio, 12 de octubre, 24, 25 y 31 de diciembre. Cualquier prestación de servicio fuera de estos lapsos requerirá acuerdo previo por escrito y generará los honorarios y compensaciones adicionales previamente fijados.
+          </p>
+
+          <p>
+            <strong>CLÁUSULA NOVENA: RECURSOS PARA EL SEGUIMIENTO DE ENFERMEDADES OCUPACIONALES Y COMUNES.</strong> Es obligación ineludible de LA ENTIDAD DE TRABAJO proveer de manera oportuna la totalidad de los recursos financieros, logísticos y materiales requeridos para que MÉDICO EXPRESS, C.A., la Coordinación del SSST, el Comité de Seguridad y Salud Laboral y los Delegados de Prevención puedan implementar los planes de rehabilitación, control epidemiológico, reinserción laboral, educación, capacitación y programas de utilización del tiempo libre y turismo social.
+          </p>
+
+          <p>
+            <strong>CLÁUSULA DÉCIMA: ALCANCE PREVENTIVO DE LOS SERVICIOS MÉDICOS.</strong> Las partes acuerdan y entienden expresamente que los servicios de salud contratados son de carácter estrictamente PREVENTIVO Y OCUPACIONAL, quedando expresamente excluidos del presente contrato la medicina asistencial curativa, cirugías mayores, intervenciones quirúrgicas y estudios especializados de alta complejidad no especificados en este instrumento.
+          </p>
+
+          <!-- CLÁUSULA DÉCIMA PRIMERA CON TABLA DINÁMICA -->
+          <div class="avoid-break">
+            <p class="mb-2">
+              <strong>CLÁUSULA DÉCIMA PRIMERA: CONDICIONES ECONÓMICAS Y FORMA DE PAGO.</strong> El costo de los servicios de gestión del SSST Mancomunado Tipo II para una nómina base de <strong>(${trabPad}) trabajadores activos</strong> en LA ENTIDAD DE TRABAJO se establece bajo la siguiente estructura financiera:
+            </p>
+            <table class="w-full border-collapse border border-slate-800 text-center text-xs my-2">
+              <thead>
+                <tr class="bg-slate-100">
+                  <th colspan="3" class="border border-slate-800 py-1.5 px-2 font-extrabold uppercase">ESTRUCTURA DE COSTO CON MEDICINA LABORAL Y APOYO POR EMERGENCIA</th>
+                </tr>
+                <tr class="bg-slate-50">
+                  <th class="border border-slate-800 py-1.5 px-2 font-bold">CANTIDAD DE TRABAJADORES</th>
+                  <th class="border border-slate-800 py-1.5 px-2 font-bold">PSST / INICIAL (UN SOLO PAGO)</th>
+                  <th class="border border-slate-800 py-1.5 px-2 font-bold">MENSUALIDAD</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="border border-slate-800 py-2 px-2 font-extrabold">${trabPad}</td>
+                  <td class="border border-slate-800 py-2 px-2 font-extrabold">${formatearMoneda(c.inicial)}</td>
+                  <td class="border border-slate-800 py-2 px-2 font-extrabold">${formatearMoneda(c.mensualidad)}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <p>
+            <strong>CLÁUSULA DÉCIMA SEGUNDA: REGISTRO ANTE EL INPSASEL Y MANCOMUNIDAD TIPO II.</strong> A los fines de dar cumplimiento al Artículo 25 de la NT-03-2016 y el Artículo 29 del Reglamento Parcial de la LOPCYMAT, MÉDICO EXPRESS, C.A. gestionará la constitución y registro de la Mancomunidad Tipo II, la cual mantendrá un límite de hasta veinte (20) entidades de trabajo y un total acumulado no mayor a doscientos cincuenta (250) trabajadores. LA ENTIDAD DE TRABAJO firmará el Manifiesto de Mancomunidad correspondiente y consignará ante MÉDICO EXPRESS, C.A. los recaudos exigidos: a) Planilla de registro electrónico ante INPSASEL y pago de aranceles; b) Copia de la Solvencia Laboral y Número de Identificación Laboral (NIL) vigentes; c) Copia de la cédula de identidad del Representante Legal. La obligación económica de la mancomunidad será individualizada por cada empresa participante.
+          </p>
+
+          <p>
+            <strong>CLÁUSULA DÉCIMA TERCERA: REQUISITOS PARA LA ELABORACIÓN DEL PROGRAMA DE SEGURIDAD Y SALUD LABORAL (PSST).</strong> LA ENTIDAD DE TRABAJO se obliga a suministrar con carácter de urgencia la totalidad de la información y requerimientos solicitados por el equipo multidisciplinario de MÉDICO EXPRESS, C.A. a través de medios electrónicos para la elaboración de la Propuesta del PSST. La falta de entrega oportuna de dicha información exime de plena responsabilidad a MÉDICO EXPRESS, C.A. por demoras en la elaboración o la falta de aprobación del referido programa ante los entes reguladores.
+          </p>
+
+          <div>
+            <p>
+              <strong>CLÁUSULA DÉCIMA CUARTA: ENTREGABLES Y SERVICIOS TÉCNICOS INCLUIDOS.</strong> Durante la vigencia del presente convenio, MÉDICO EXPRESS, C.A. elaborará y entregará en formato digital a LA ENTIDAD DE TRABAJO:
+            </p>
+            <ul class="list-disc pl-5 mt-1 space-y-0.5 text-[11px]">
+              <li>Propuesta formal del Programa de Seguridad y Salud en el Trabajo (PSST) y Plan de Emergencia y Contingencia.</li>
+              <li>Levantamiento técnico de puestos de trabajo e identificación de procesos peligrosos.</li>
+              <li>Elaboración de flujogramas de procesos de trabajo, planos de señalización y mapas de riesgo.</li>
+              <li>Diseño de descripciones de cargos, formatos de control de gestión del servicio y Plan Anual de Formación y Capacitación en materia de SSST.</li>
+            </ul>
+          </div>
+
+          <p>
+            <strong>CLÁUSULA DÉCIMA QUINTA: CONDICIONES ESPECIALES Y EXCLUSIONES FINANCIERAS.</strong> Las partes acuerdan de forma expresa que: <strong>1) Técnico de Seguridad Ocupacional:</strong> LA ENTIDAD DE TRABAJO contratará de manera directa, bajo su exclusiva relación y dependencia patronal, al Técnico en Seguridad y Salud Ocupacional, quien se integrará operativamente al equipo multidisciplinario liderado por MÉDICO EXPRESS, C.A. Asimismo, la dotación de Equipos de Protección Personal (EPP) a los trabajadores será responsabilidad económica exclusiva de LA ENTIDAD DE TRABAJO. <strong>2) Servicios Paraclínicos y Especializados Exclusiones:</strong> Corresponderá a LA ENTIDAD DE TRABAJO asumir de manera adicional e independiente el costo de exámenes paraclínicos especiales, laboratorio, estudios radiológicos, consultas médicas especializadas, intervenciones quirúrgicas y medicamentos requeridos por sus trabajadores fuera de la cobertura preventiva aquí pactada.
+          </p>
+
+          <p>
+            <strong>CLÁUSULA DÉCIMA SEXTA: BRIGADA DE EMERGENCIA Y RESPUESTAS ANTE CONTINGENCIAS.</strong> LA ENTIDAD DE TRABAJO se compromete a aportar de forma prioritaria los recursos humanos, logísticos y financieros requeridos para la conformación, formación técnica, equipamiento y funcionamiento continuo de la Brigada de Emergencia del centro de trabajo.
+          </p>
+
+          <p>
+            <strong>CLÁUSULA DÉCIMA SÉPTIMA: VIGENCIA, RENOVACIÓN Y CAUSALES DE RESCISIÓN UNILATERAL.</strong> El presente convenio tendrá una duración determinada de un (01) año, fijando expresamente su período de vigencia desde el <strong>${fechaInicio}</strong> hasta el <strong>${fechaFin}</strong>. A la fecha de su firma, este instrumento deja sin efecto ni valor legal alguno cualquier acuerdo previo firmado entre las partes sobre la misma materia. El contrato se prorrogará de forma automática y consecutiva por períodos iguales de un (01) año, salvo que cualquiera de las partes notifique por escrito su voluntad de no renovarlo con al menos treinta (30) días continuos de anticipación a la fecha de vencimiento. Asimismo, LA ENTIDAD DE TRABAJO se reserva la facultad de rescindir el contrato de manera unilateral antes de su vencimiento por: a) Incumplimiento grave de las obligaciones legales/técnicas; b) Deficiencia comprobada en la prestación del servicio; c) Incremento desproporcionado no pactado en las tarifas. De igual manera, MÉDICO EXPRESS, C.A. podrá suspender o rescindir el contrato unilateralmente ante el incumplimiento moroso en el pago oportuno de las cuotas acordadas.
+          </p>
+
+          <p class="pt-2">
+            Se firman dos (02) ejemplares de un mismo tenor y a un solo efecto, en la ciudad de Puerto Ordaz, Municipio Caroní del Estado Bolívar, a los <strong>${diaStr}</strong> días del mes de <strong>${mesStr}</strong> del año <strong>${anoStr}</strong>.
+          </p>
+
+          <!-- BLOQUE DE FIRMAS -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-8 pt-12 pb-4 avoid-break text-center text-xs">
+            <div class="space-y-1">
+              <div class="border-b border-slate-900 w-56 mx-auto mb-2"></div>
+              <p class="font-extrabold uppercase">POR MÉDICO EXPRESS, C.A.</p>
+              <p class="font-bold">DENNI SIMON FIGUERA</p>
+              <p>Presidente</p>
+              <p>C.I. N° V-9.903.311 • RIF: J-40843158-0</p>
+            </div>
+            <div class="space-y-1">
+              <div class="border-b border-slate-900 w-56 mx-auto mb-2"></div>
+              <p class="font-extrabold uppercase">POR ${c.empresa.toUpperCase()}</p>
+              <p class="font-bold">${c.representante.toUpperCase()}</p>
+              <p>Representante Legal</p>
+              <p>C.I. N° ${c.cedula} • RIF: ${c.rif}</p>
+            </div>
+          </div>
+
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 8. INICIALIZACIÓN AL CARGAR LA PÁGINA
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      cargarDatos();
+      recalcularTodo();
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
