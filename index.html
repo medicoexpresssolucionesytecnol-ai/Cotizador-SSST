@@ -562,6 +562,31 @@
           </div>
 
           <div class="field">
+            <label for="modalidadCotizacion">Modalidad de Cotización</label>
+            <select id="modalidadCotizacion" onchange="cambiarModalidadCotizacion()" style="margin-bottom:6px;">
+              <option value="MENSUAL">Gestión Mensual / SSST (1 a 160 trabajadores)</option>
+              <option value="EVENTO">Por Evento / Jornada / Operativo Puntual</option>
+            </select>
+            <div id="bloqueEventoConfig" style="display:none;background:#f7faff;border:1px solid #c3d7f2;border-radius:8px;padding:10px;margin-bottom:6px;">
+              <div class="grid-2" style="gap:8px;">
+                <div class="field">
+                  <label for="nombreEvento">Nombre o Tipo de Evento</label>
+                  <input type="text" id="nombreEvento" placeholder="Ej. Jornada médica ocupacional / Operativo" oninput="recalcular()" />
+                </div>
+                <div class="field">
+                  <label for="cantEventos">Cantidad de Eventos / Días</label>
+                  <input type="number" id="cantEventos" min="1" value="1" oninput="recalcular()" />
+                </div>
+                <div class="field">
+                  <label for="tarifaEvento">Tarifa por Evento ($)</label>
+                  <input type="number" step="0.01" id="tarifaEvento" min="0" value="0" oninput="recalcular()" />
+                </div>
+                <div class="field">
+                  <label for="ajustePorTrabEvento">Adicional por Trabajador ($)</label>
+                  <input type="number" step="0.01" id="ajustePorTrabEvento" min="0" value="0" oninput="recalcular()" />
+                </div>
+              </div>
+            </div>
             <label for="planTarifa">Plan / Tabla Oficial de Tarifas</label>
             <select id="planTarifa" onchange="recalcular()">
               <option value="INTEGRAL">TARIFA SSST INTEGRAL (Salud I: $35 / M: $12)</option>
@@ -1018,20 +1043,56 @@
     function recalcular() {
       const trab = Math.max(1, Math.min(160, parseInt(document.getElementById("trabajadores").value, 10) || 1));
       const plan = document.getElementById("planTarifa").value;
+      const modalidad = document.getElementById("modalidadCotizacion")?.value || "MENSUAL";
       const base = buscarTarifa(trab, plan);
+      const baremoTotal = calcularTotalBaremo();
+
+      if (modalidad === "EVENTO") {
+        const ev = obtenerCalculoEvento(trab);
+        const totalGeneralEvento = ev.totalEvento + baremoTotal;
+        document.getElementById("montoInicialView").textContent = fmtUSD(ev.subtotalEventos);
+        document.getElementById("montoMensualView").textContent = fmtUSD(ev.subtotalTrabajadores);
+        document.getElementById("montoBaremoView").textContent = fmtUSD(baremoTotal);
+        document.getElementById("montoTotalGeneralView").textContent = fmtUSD(totalGeneralEvento);
+        return {
+          trab,
+          plan,
+          modalidad,
+          nombreEvento: (document.getElementById("nombreEvento")?.value || "").trim(),
+          cantEventos: ev.cantEventos,
+          tarifaEvento: ev.tarifaEvento,
+          adicionalTrab: ev.adicionalTrab,
+          iniFinal: ev.subtotalEventos,
+          mesFinal: ev.subtotalTrabajadores,
+          baremoTotal,
+          totalGeneralInicial: totalGeneralEvento
+        };
+      }
+
       const ajIni = parseNum(document.getElementById("ajusteInicial")?.value);
       const ajMes = parseNum(document.getElementById("ajusteMensual")?.value);
 
       const iniFinal = ajIni > 0 ? ajIni : base.inicial;
       const mesFinal = ajMes > 0 ? ajMes : base.mensual;
-      const baremoTotal = calcularTotalBaremo();
       const totalGeneralInicial = iniFinal + baremoTotal;
 
       document.getElementById("montoInicialView").textContent = fmtUSD(iniFinal);
       document.getElementById("montoMensualView").textContent = fmtUSD(mesFinal);
       document.getElementById("montoBaremoView").textContent = fmtUSD(baremoTotal);
       document.getElementById("montoTotalGeneralView").textContent = fmtUSD(totalGeneralInicial);
-      return { trab, plan, iniFinal, mesFinal, baremoTotal, totalGeneralInicial };
+      return {
+        trab,
+        plan,
+        modalidad: "MENSUAL",
+        nombreEvento: "",
+        cantEventos: 0,
+        tarifaEvento: 0,
+        adicionalTrab: 0,
+        iniFinal,
+        mesFinal,
+        baremoTotal,
+        totalGeneralInicial
+      };
     }
 
     function stepTrab(delta) {
@@ -1069,12 +1130,21 @@
     }
 
     function leerFormulario() {
-      const { trab, plan, iniFinal, mesFinal, baremoTotal, totalGeneralInicial } = recalcular();
-      const tipoServicio = plan === "BASICO" ? "SSST Básico Mancomunado" : "SSST Integral Mancomunado Tipo II";
+      const calc = recalcular();
+      const { trab, plan, iniFinal, mesFinal, baremoTotal, totalGeneralInicial } = calc;
+      const esEvento = calc.modalidad === "EVENTO";
+      const tipoServicio = esEvento
+        ? ("Cotización por Evento" + (calc.nombreEvento ? " — " + calc.nombreEvento : ""))
+        : (plan === "BASICO" ? "SSST Básico Mancomunado" : "SSST Integral Mancomunado Tipo II");
       return {
         id: "COT-" + Date.now().toString().slice(-6),
         fecha: document.getElementById("fechaCot").value || new Date().toISOString().slice(0, 10),
         planTarifa: plan,
+        modalidad: calc.modalidad,
+        nombreEvento: calc.nombreEvento || "",
+        cantEventos: calc.cantEventos || 0,
+        tarifaEvento: calc.tarifaEvento || 0,
+        adicionalTrab: calc.adicionalTrab || 0,
         tipoServicio,
         trabajadores: trab,
         inicial: iniFinal,
@@ -1102,15 +1172,18 @@
         ? `\nBaremo / Servicios cargados:\n` + d.baremoItems.map(it => `- ${it.concepto} (x${it.cantidad}): ${fmtUSD(it.subtotal)}`).join("\n") + `\nTotal Baremo: *${fmtUSD(d.baremoTotal)}*`
         : "";
       const notaLinea = d.notaPersonalizada ? `\nNota: ${d.notaPersonalizada}` : "";
+      const montosLinea = d.modalidad === "EVENTO"
+        ? `Eventos: *${d.cantEventos || 1}* x *${fmtUSD(d.tarifaEvento || 0)}* = *${fmtUSD(d.inicial)}*\nAdicional Trabajadores (${d.trabajadores} trab.): *${fmtUSD(d.mensual)}*`
+        : `Inicial por Gestión: *${fmtUSD(d.inicial)}*\nMensualidad por Gestión: *${fmtUSD(d.mensual)}*`;
+
       return (
         `*MÉDICO EXPRESS, C.A.* (RIF: J-40843158-0)\n` +
         `Propuesta Personalizada: *${d.tipoServicio}*\n` +
         `Empresa / Solicitante: *${d.empresa}*${d.rif ? " (" + d.rif + ")" : ""}${d.cedulaRep ? " · C.I.: " + d.cedulaRep : ""}\n` +
         `Trabajadores: *${d.trabajadores}*\n` +
-        `Inicial por Gestión: *${fmtUSD(d.inicial)}*\n` +
-        `Mensualidad por Gestión: *${fmtUSD(d.mensual)}*` +
+        montosLinea +
         baremoLineas +
-        `\nTotal Inicial + Baremo: *${fmtUSD(d.totalGeneralInicial || (d.inicial + d.baremoTotal))}*` +
+        `\nTotal General: *${fmtUSD(d.totalGeneralInicial || (d.inicial + d.baremoTotal))}*` +
         notaLinea +
         `\nSede: Torre Colón, Alta Vista, Puerto Ordaz · Ventas: 0424 935 0254`
       );
@@ -1554,7 +1627,45 @@
     }
 
 
-    function copiarResumenPortapapeles() {
+        function cambiarModalidadCotizacion() {
+      const mod = document.getElementById("modalidadCotizacion").value;
+      const evBox = document.getElementById("bloqueEventoConfig");
+      const esEvento = mod === "EVENTO";
+      evBox.style.display = esEvento ? "block" : "none";
+
+      const lbl1 = document.querySelector("#montoInicialView")?.previousElementSibling;
+      const lbl2 = document.querySelector("#montoMensualView")?.previousElementSibling;
+      const lbl4 = document.querySelector("#montoTotalGeneralView")?.previousElementSibling;
+
+      if (esEvento) {
+        if (lbl1) lbl1.textContent = "Subtotal Eventos";
+        if (lbl2) lbl2.textContent = "Adicional Trabajadores (Evento)";
+        if (lbl4) lbl4.textContent = "Total Evento + Baremo";
+      } else {
+        if (lbl1) lbl1.textContent = "Inicial por Gestión";
+        if (lbl2) lbl2.textContent = "Mensualidad por Gestión";
+        if (lbl4) lbl4.textContent = "Total Inicial + Baremo";
+      }
+      recalcular();
+    }
+
+    function obtenerCalculoEvento(trab) {
+      const cantEventos = Math.max(1, parseInt(document.getElementById("cantEventos")?.value, 10) || 1);
+      const tarifaEvento = Math.max(0, parseNum(document.getElementById("tarifaEvento")?.value));
+      const adicionalTrab = Math.max(0, parseNum(document.getElementById("ajustePorTrabEvento")?.value));
+      const subtotalEventos = cantEventos * tarifaEvento;
+      const subtotalTrabajadores = cantEventos * trab * adicionalTrab;
+      return {
+        cantEventos,
+        tarifaEvento,
+        adicionalTrab,
+        subtotalEventos,
+        subtotalTrabajadores,
+        totalEvento: subtotalEventos + subtotalTrabajadores
+      };
+    }
+
+function copiarResumenPortapapeles() {
       const d = currentDocData || leerFormulario();
       if (!d.empresa) {
         showToast("Escribe el nombre de la empresa o solicitante primero.");
