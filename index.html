@@ -715,6 +715,7 @@
           <button type="button" class="btn btn-whatsapp" onclick="enviarWhatsApp()">Enviar por WhatsApp</button>
           <button type="button" class="btn btn-mail" onclick="enviarCorreo()">Enviar por Correo</button>
           <button type="button" class="btn btn-secondary" onclick="limpiarFormulario()">Limpiar Campos</button>
+          <button type="button" class="btn btn-secondary" onclick="copiarResumenPortapapeles()">Copiar Resumen</button>
         </div>
       </div>
     </section>
@@ -726,6 +727,7 @@
           <label for="buscarHist">Buscar por Empresa o RIF</label>
           <input type="text" id="buscarHist" placeholder="Escribe para filtrar..." oninput="renderHistorial()" />
         </div>
+        <div class="actions-row" style="margin-top:0;margin-bottom:12px;"><button type="button" class="btn btn-secondary btn-sm" onclick="exportarHistorialJSON()">Exportar Historial (JSON)</button></div>
         <div id="historialLista" class="historial-list"></div>
       </div>
     </section>
@@ -1383,33 +1385,83 @@
           <div class="doc-header">
             ${logoHtml}
             <div>
-              <div style="font-size:16px;font-weight:800;color:var(--azul-oscuro);">CONVENIO DE GESTIÓN Y PRESTACIÓN DE SERVICIOS SSST</div>
-              <div style="font-size:12px;font-weight:700;color:var(--azul);">${d.tipoServicio.toUpperCase()}</div>
+              <div style="font-size:16px;font-weight:800;color:var(--azul-oscuro);">CONVENIO DE GESTIÓN Y PRESTACIÓN DE SERVICIOS DE SEGURIDAD Y SALUD EN EL TRABAJO</div>
+              <div style="font-size:12px;font-weight:700;color:var(--azul);">SERVICIO MANCOMUNADO DE SEGURIDAD Y SALUD LABORAL (TIPO II) — ${d.tipoServicio.toUpperCase()}</div>
             </div>
           </div>
 
           <p class="doc-p">
-            Entre por una parte, <b>MÉDICO EXPRESS, C.A.</b>, inscrita en el RIF N° <b>J-40843158-0</b>, domiciliada en Calle Caura, Torre Colón, Local N° 07, Alta Vista, Puerto Ordaz, Estado Bolívar, representada por su Presidente <b>DENNI SIMON FIGUERA</b>, titular de la cédula de identidad N° <b>V-9.903.311</b>; y por la otra parte, la Entidad de Trabajo <b>${d.empresa || "____________________"}</b>, RIF N° <b>${d.rif || "______________"}</b>, con dirección fiscal en <b>${d.direccion || "____________________________"}</b>, representada por <b>${d.repLegal || "____________________"}</b>, titular de la cédula de identidad N° <b>${d.cedulaRep || "____________"}</b>, en su carácter de Representante Legal; se ha convenido celebrar el presente Convenio sujeto a las siguientes cláusulas:
+            Entre por una parte, <b>MÉDICO EXPRESS, C.A.</b>, sociedad mercantil domiciliada en Puerto Ordaz, Municipio Caroní del Estado Bolívar, inscrita ante el Registro Mercantil Primero de la Circunscripción Judicial del Estado Bolívar bajo el N° 28, Tomo 86-A de 2016, Expediente N° 303-33852, e inscrita en el Registro de Información Fiscal con el RIF N° <b>J-40843158-0</b>, especializada en la prestación de servicios interempresariales e integrales de seguridad y salud en el trabajo, con domicilio fiscal ubicado en la Calle Caura, Torre Colón, Local N° 07, Alta Vista, Puerto Ordaz, Estado Bolívar, representada en este acto por su Presidente, el ciudadano <b>DENNI SIMON FIGUERA</b>, venezolano, mayor de edad, titular de la cédula de identidad N° <b>V-9.903.311</b>, de este domicilio, parte que en lo sucesivo y a los efectos de este contrato se denominará simplemente <b>MÉDICO EXPRESS, C.A.</b>; y por la otra parte, la Entidad de Trabajo <b>${d.empresa || "____________________"}</b>, inscrita en el Registro de Información Fiscal con el RIF N° <b>${d.rif || "______________"}</b>, con dirección fiscal en <b>${d.direccion || "____________________________"}</b>, representada en este acto por el ciudadano/a <b>${d.repLegal || "____________________"}</b>, titular de la cédula de identidad N° <b>${d.cedulaRep || "____________"}</b>, en su carácter de Representante Legal, parte que en lo adelante se denominará <b>LA ENTIDAD DE TRABAJO</b>; se ha convenido en celebrar el presente Contrato de Servicios de Seguridad y Salud Ocupacional, sujeto a las siguientes cláusulas y estipulaciones:
           </p>
 
-          <div class="doc-section-h">Cláusula Primera — Objeto y Marco Legal</div>
+          <div class="doc-section-h">Cláusula Primera: Objeto del Contrato y Marco Legal Regulatorio.</div>
           <p class="doc-p">
-            MÉDICO EXPRESS, C.A. prestará los servicios de administración, asesoría legal-técnica y gestión operativa del <b>${d.tipoServicio}</b> a favor de LA ENTIDAD DE TRABAJO, conforme a la LOPCYMAT, su Reglamento Parcial, Normas Técnicas INPSASEL NT-02-2008, NT-03-2016 y NT-04-2023, gestionando el registro correspondiente ante INPSASEL.
+            MÉDICO EXPRESS, C.A. prestará los servicios especializados de administración, asesoría legal-técnica y gestión operativa del Servicio de Seguridad y Salud en el Trabajo (SSST) Mancomunado Tipo II a favor de LA ENTIDAD DE TRABAJO, de conformidad con lo establecido en la Ley Orgánica de Prevención, Condiciones y Medio Ambiente de Trabajo (LOPCYMAT), su Reglamento Parcial, las Normas Técnicas INPSASEL NT-02-2008 (Declaración de Enfermedad Ocupacional), NT-03-2016 (Servicios de Seguridad y Salud en el Trabajo) y NT-04-2023 (Programa de Seguridad y Salud en el Trabajo), y demás disposiciones legales, reglamentarias y sub-legales aplicables. Asimismo, LA ENTIDAD DE TRABAJO autoriza expresamente a MÉDICO EXPRESS, C.A. para la gestión, tramitación y formalización del correspondiente registro del SSST Mancomunado Tipo II ante el Instituto Nacional de Prevención, Salud y Seguridad Laborales (INPSASEL).
           </p>
 
-          <div class="doc-section-h">Cláusula Segunda — Horarios, Visitas y Funciones (Art. 40 LOPCYMAT)</div>
+          <div class="doc-section-h">Cláusula Segunda: Horarios, Visitas Técnicas y Funciones del Servicio (Art. 40 LOPCYMAT).</div>
           <p class="doc-p">
-            Atención y asesoría de lunes a viernes de 07:00 a.m. a 05:00 p.m. mediante profesionales registrados ante INPSASEL, cumpliendo el cronograma de visitas técnicas, vigilancia de la salud, evaluaciones médicas ocupacionales (pre/post empleo, pre/post vacacional, post reposo y reubicación), vigilancia epidemiológica, elaboración del PSST y sistema de primeros auxilios / urgencias conforme al convenio.
+            MÉDICO EXPRESS, C.A. garantiza la ejecución técnica de las actividades preventivas de seguridad y salud laboral mediante profesionales debidamente registrados ante el INPSASEL, en un horario de atención y asesoría de lunes a viernes desde las 07:00 a.m. hasta las 05:00 p.m. LA ENTIDAD DE TRABAJO se compromete formalmente a dar estricto cumplimiento al cronograma de visitas técnicas programadas y a mantener actualizado el Programa de Seguridad y Salud en el Trabajo (PSST). En el marco de esta relación, MÉDICO EXPRESS, C.A. brindará el acompañamiento técnico y médico especializado para dar cumplimiento a las funciones contempladas en el Artículo 40 de la LOPCYMAT, incluyendo:
+          </p>
+          <ul class="doc-ul">
+            <li>Asegurar la protección de los trabajadores y trabajadoras contra toda condición que perjudique su salud producto de la actividad laboral y de las condiciones en que ésta se efectúa.</li>
+            <li>Promover y mantener el nivel más elevado posible de bienestar físico, mental y social de los trabajadores y trabajadoras.</li>
+            <li>Identificar, evaluar y proponer los correctivos que permitan controlar las condiciones y medio ambiente de trabajo que puedan afectar la salud física y mental en el centro de trabajo, así como su posible incidencia en el entorno exterior o familiar.</li>
+            <li>Asesorar tanto a los empleadores/empleadoras como a los trabajadores/trabajadoras en materia de seguridad y salud en el trabajo.</li>
+            <li>Vigilar la salud de los trabajadores en relación con el trabajo prestado y suministrar oportunamente los informes, exámenes y análisis clínicos o paraclínicos practicados.</li>
+            <li>Asegurar el cumplimiento del disfrute efectivo de las vacaciones y el descanso de la faena diaria, y desarrollar Sistemas de Vigilancia Epidemiológica de accidentes de trabajo, enfermedades ocupacionales y utilización del tiempo libre y descanso.</li>
+            <li>Reportar e investigar los accidentes de trabajo y enfermedades ocupacionales ante el INPSASEL conforme a la ley para determinar causas e implementar correctivos.</li>
+            <li>Desarrollar programas de promoción de la seguridad y salud, prevención, recreación, descanso y turismo social, así como promover planes para infraestructuras destinadas a recreación y turismo social.</li>
+            <li>Organizar los sistemas de primeros auxilios, transporte de lesionados, atención médica de emergencia y planes de contingencia.</li>
+            <li>Evaluar y conocer las condiciones de nuevas instalaciones, aprobar proyectos de nuevos puestos de trabajo o remodelaciones en materia de seguridad y salud, y participar en los planes de formación técnica.</li>
+            <li>Elaborar la propuesta del Programa de Seguridad y Salud en el Trabajo (PSST) y someterla a consideración del Comité de Seguridad y Salud Laboral (CSSL) para su aprobación y registro ante INPSASEL.</li>
+            <li>Realizar las evaluaciones médicas laborales periódicas: Preempleo y Prevacacionales (examen médico físico integral, goniometría, agudeza visual con método Snellen, hematología completa, glicemia, colesterol total, triglicéridos y orina); Post vacacional, Post empleo, Post reposo médico y Reubicación de puesto de trabajo (examen médico físico integral, goniometría y agudeza visual con método Snellen).</li>
+            <li>Servicio de vigilancia epidemiológica (programa, informe trimestral y custodia de expediente médico) y Programa de Sistema de Primeros Auxilios médicos (consultas médicas generales sin límites de uso; asistencia médica inmediata en sala de urgencia 24 horas con médicos generales, traumatólogos, internistas, cirujanos y ginecólogos por emergencia; laboratorio, ecografía y rayos X por emergencias 24 horas; curas de heridas hasta 30 puntos de suturas; asistencia médica a domicilio por accidente laboral y orientación médica telefónica 24/7). Con la contratación se entrega un manual de usuario del servicio SST que forma parte integral del contrato.</li>
+          </ul>
+
+          <div class="doc-section-h">Cláusula Tercera: Trabajadores Activos y Control de Afiliación.</div>
+          <p class="doc-p">
+            Se consideran trabajadores amparados bajo la cobertura de este convenio únicamente aquellos inscritos y registrados formalmente en el sistema de MÉDICO EXPRESS, C.A. A tal fin, LA ENTIDAD DE TRABAJO tiene la obligación estricta de notificar por escrito, vía correo electrónico a la dirección <b>medicoexpressadmision1@gmail.com</b> o mediante comunicación física formal, cada ingreso, egreso o novedad de su personal, remitiéndolos oportunamente a sus evaluaciones médicas de aptitud (pre y post vacacional, pre y post empleo), según lo exige la NT-03-2016. El incumplimiento o la omisión de esta notificación por parte de LA ENTIDAD DE TRABAJO eximirá de manera absoluta a MÉDICO EXPRESS, C.A. de cualquier responsabilidad administrativa o sancionatoria derivada de la falta de control ocupacional.
           </p>
 
-          <div class="doc-section-h">Cláusula Tercera a Décima — Operación, Canales y Alcance Preventivo</div>
+          <div class="doc-section-h">Cláusula Cuarta: Adscripción a la Máxima Instancia de Dirección.</div>
           <p class="doc-p">
-            LA ENTIDAD DE TRABAJO notificará ingresos, egresos y novedades del personal para el control de afiliación y evaluaciones. El SSST depende funcionalmente de la máxima instancia de dirección (Art. 6 NT-03-2016) con independencia técnica del equipo multidisciplinario (Art. 7 NT-03-2016). Canales oficiales: <b>csstmedicoexpress@gmail.com</b> y <b>0414-8699636</b>. Servicios de carácter estrictamente preventivo y ocupacional; excluye medicina curativa asistencial, cirugías mayores y estudios especializados no contemplados.
+            De conformidad con el Artículo 6 de la Norma Técnica NT-03-2016, las partes ratifican que el Servicio de Seguridad y Salud en el Trabajo depende funcionalmente de la máxima instancia de dirección de LA ENTIDAD DE TRABAJO. Sus decisiones e instrucciones técnicas son de carácter vinculante u obligatorio para el patrono, sus representantes y el personal. A tal efecto, la representación legal de LA ENTIDAD DE TRABAJO otorgará la correspondiente autorización o poder de representación a la persona designada para interactuar con el SSST.
           </p>
 
-          <div class="doc-section-h">Cláusula Décima Primera — Condiciones Económicas</div>
+          <div class="doc-section-h">Cláusula Quinta: Independencia Profesional del Equipo Multidisciplinario.</div>
           <p class="doc-p">
-            El costo de los servicios de gestión para una nómina base de <b>${d.trabajadores}</b> trabajadores activos en LA ENTIDAD DE TRABAJO se establece bajo la siguiente estructura financiera:
+            En estricto apego al Artículo 7 de la NT-03-2016, los profesionales e integrantes del equipo multidisciplinario de MÉDICO EXPRESS, C.A. gozarán de total autonomía e independencia técnica y profesional. LA ENTIDAD DE TRABAJO, sus directivos, delegados o trabajadores se abstendrán de ejercer cualquier clase de presión, coacción o injerencia sobre las opiniones, diagnósticos y decisiones técnicas emitidas por el personal del servicio en el ejercicio de sus funciones legales.
+          </p>
+
+          <div class="doc-section-h">Cláusula Sexta: Suministro de Información y Notificación de Medidas Preventivas.</div>
+          <p class="doc-p">
+            Con base en el Artículo 9 de la NT-03-2016, todas las dependencias de LA ENTIDAD DE TRABAJO, en especial la Gerencia de Gestión Humana o Recursos Humanos, están obligadas a suministrar en forma expedita toda la información requerida por el SSST para el cumplimiento de sus labores preventivas. Asimismo, las medidas preventivas o correctivas propuestas por el servicio deberán ser notificadas por escrito al patrono, a los Delegados/Delegadas de Prevención y a los trabajadores involucrados. LA ENTIDAD DE TRABAJO dispondrá de un lapso máximo de quince (15) días hábiles para dar respuesta por escrito sobre la ejecución de la medida, salvo en casos de amenaza inminente a la vida, salud o integridad física, en los cuales la respuesta y ejecución deberá ser inmediata. En caso de negativa patronal ante una medida sugerida, esta deberá ser debidamente fundamentada y motivada por escrito ante los Delegados de Prevención y trabajadores afectados.
+          </p>
+
+          <div class="doc-section-h">Cláusula Séptima: Coordinación Técnica del Servicio y Canales de Comunicación.</div>
+          <p class="doc-p">
+            El SSST Mancomunado contará con un profesional responsable de la Gerencia y Coordinación General, encargado de garantizar el funcionamiento operativo y articular las acciones entre las partes. Para toda comunicación, requerimiento formal, notificación o solicitud de servicio, las partes establecen formalmente como canales válidos el correo electrónico: <b>csstmedicoexpress@gmail.com</b> y las líneas telefónicas: <b>0414-8699636</b>.
+          </p>
+
+          <div class="doc-section-h">Cláusula Octava: Días no Laborables y Servicios Excepcionales.</div>
+          <p class="doc-p">
+            Las actividades médicas y operativas presenciales del componente de salud suspenderán formalmente sus actividades durante los días sábados, domingos, feriados nacionales y días decretados como no laborables por el Ejecutivo Nacional o Municipal, incluyendo expresamente: 01 de enero, Lunes y Martes de Carnaval, Jueves y Viernes Santo, 11 y 19 de abril, 01 de mayo, 24 de junio, 05 y 24 de julio, 12 de octubre, 24, 25 y 31 de diciembre. Cualquier prestación de servicio fuera de estos lapsos requerirá acuerdo previo por escrito y generará los honorarios y compensaciones adicionales previamente fijados.
+          </p>
+
+          <div class="doc-section-h">Cláusula Novena: Recursos para el Seguimiento de Enfermedades Ocupacionales y Comunes.</div>
+          <p class="doc-p">
+            Es obligación ineludible de LA ENTIDAD DE TRABAJO proveer de manera oportuna la totalidad de los recursos financieros, logísticos y materiales requeridos para que MÉDICO EXPRESS, C.A., la Coordinación del SSST, el Comité de Seguridad y Salud Laboral y los Delegados de Prevención puedan implementar los planes de rehabilitación, control epidemiológico, reinserción laboral, educación, capacitación y programas de utilización del tiempo libre y turismo social.
+          </p>
+
+          <div class="doc-section-h">Cláusula Décima: Alcance Preventivo de los Servicios Médicos.</div>
+          <p class="doc-p">
+            Las partes acuerdan y entienden expresamente que los servicios de salud contratados son de carácter estrictamente PREVENTIVO Y OCUPACIONAL, quedando expresamente excluidos del presente contrato la medicina asistencial curativa, cirugías mayores, intervenciones quirúrgicas y estudios especializados de alta complejidad no especificados en este instrumento.
+          </p>
+
+          <div class="doc-section-h">Cláusula Décima Primera: Condiciones Económicas y Forma de Pago.</div>
+          <p class="doc-p">
+            El costo de los servicios de gestión del <b>${d.tipoServicio}</b> para una nómina base de <b>${d.trabajadores}</b> trabajadores activos en LA ENTIDAD DE TRABAJO se establece bajo la siguiente estructura financiera:
           </p>
           <table class="doc-table">
             <thead>
@@ -1433,13 +1485,52 @@
           ${baremoHtml}
           ${notaHtml}
 
-          <div class="doc-section-h">Cláusula Décima Segunda a Décima Séptima — Mancomunidad, PSST y Vigencia</div>
+          <div class="doc-section-h">Cláusula Décima Segunda: Registro ante el INPSASEL y Mancomunidad Tipo II.</div>
           <p class="doc-p">
-            Sujeto a los límites y recaudos de la Mancomunidad Tipo II ante INPSASEL (hasta 20 entidades y 250 trabajadores), entrega de información oportuna para el PSST (NT-04-2023), entregables técnicos digitales, dotación de EPP y brigada de emergencia a cargo de LA ENTIDAD DE TRABAJO. Vigencia de un (01) año desde <b>${strInicio}</b> hasta <b>${strFin}</b>, con prórroga automática salvo notificación escrita con al menos treinta (30) días de anticipación.
+            A los fines de dar cumplimiento al Artículo 25 de la NT-03-2016 y el Artículo 29 del Reglamento Parcial de la LOPCYMAT, MÉDICO EXPRESS, C.A. gestionará la constitución y registro de la Mancomunidad Tipo II, la cual mantendrá un límite de hasta veinte (20) entidades de trabajo y un total acumulado no mayor a doscientos cincuenta (250) trabajadores. LA ENTIDAD DE TRABAJO firmará el Manifiesto de Mancomunidad correspondiente y consignará ante MÉDICO EXPRESS, C.A. los recaudos exigidos: a) Planilla de registro electrónico ante INPSASEL y pago de aranceles; b) Copia de la Solvencia Laboral y Número de Identificación Laboral (NIL) vigentes; c) Copia de la cédula de identidad del Representante Legal. La obligación económica de la mancomunidad será individualizada por cada empresa participante.
+          </p>
+
+          <div class="doc-section-h">Cláusula Décima Tercera: Requisitos para la Elaboración del Programa de Seguridad y Salud Laboral (PSST).</div>
+          <p class="doc-p">
+            LA ENTIDAD DE TRABAJO se obliga a suministrar con carácter de urgencia la totalidad de la información y requerimientos solicitados por el equipo multidisciplinario de MÉDICO EXPRESS, C.A. a través de medios electrónicos para la elaboración de la Propuesta del PSST. La falta de entrega oportuna de dicha información exime de plena responsabilidad a MÉDICO EXPRESS, C.A. por demoras en la elaboración o la falta de aprobación del referido programa ante los entes reguladores.
+          </p>
+
+          <div class="doc-section-h">Cláusula Décima Cuarta: Entregables y Servicios Técnicos Incluidos.</div>
+          <p class="doc-p">
+            Durante la vigencia del presente convenio, MÉDICO EXPRESS, C.A. elaborará y entregará en formato digital a LA ENTIDAD DE TRABAJO:
+          </p>
+          <ul class="doc-ul">
+            <li>Propuesta formal del Programa de Seguridad y Salud en el Trabajo (PSST) y Plan de Emergencia y Contingencia.</li>
+            <li>Levantamiento técnico de puestos de trabajo e identificación de procesos peligrosos.</li>
+            <li>Elaboración de flujogramas de procesos de trabajo, planos de señalización y mapas de riesgo.</li>
+            <li>Diseño de descripciones de cargos, formatos de control de gestión del servicio y plan anual de cursos/capacitación.</li>
+            <li>Plan Anual de Formación y Capacitación en materia de SSST.</li>
+          </ul>
+
+          <div class="doc-section-h">Cláusula Décima Quinta: Condiciones Especiales y Exclusiones Financieras.</div>
+          <p class="doc-p">
+            Las partes acuerdan de forma expresa que:
+          </p>
+          <ul class="doc-ul">
+            <li><b>Técnico de Seguridad Ocupacional:</b> LA ENTIDAD DE TRABAJO contratará de manera directa, bajo su exclusiva relación y dependencia patronal, al Técnico en Seguridad y Salud Ocupacional, quien se integrará operativamente al equipo multidisciplinario liderado por MÉDICO EXPRESS, C.A. Asimismo, la dotación de Equipos de Protección Personal (EPP) a los trabajadores será responsabilidad económica exclusiva de LA ENTIDAD DE TRABAJO.</li>
+            <li><b>Servicios Paraclínicos y Especializados Exclusiones:</b> Corresponderá a LA ENTIDAD DE TRABAJO asumir de manera adicional e independiente el costo de exámenes paraclínicos especiales, laboratorio, estudios radiológicos, consultas médicas especializadas, intervenciones quirúrgicas y medicamentos requeridos por sus trabajadores.</li>
+          </ul>
+
+          <div class="doc-section-h">Cláusula Décima Sexta: Brigada de Emergencia y Respuestas ante Contingencias.</div>
+          <p class="doc-p">
+            LA ENTIDAD DE TRABAJO se compromete a aportar de forma prioritaria los recursos humanos, logísticos y financieros requeridos para la conformación, formación técnica, equipamiento y funcionamiento continuo de la Brigada de Emergencia del centro de trabajo.
+          </p>
+
+          <div class="doc-section-h">Cláusula Décima Séptima: Vigencia, Renovación y Causales de Rescisión Unilateral.</div>
+          <p class="doc-p">
+            El presente convenio tendrá una duración determinada de un (01) año, fijando expresamente su período de vigencia desde el <b>${strInicio}</b> hasta el <b>${strFin}</b>. A la fecha de su firma, este instrumento deja sin efecto ni valor legal alguno cualquier acuerdo previo firmado entre las partes sobre la misma materia.
+          </p>
+          <p class="doc-p">
+            El contrato se prorrogará de forma automática y consecutiva por períodos iguales de un (01) año, salvo que cualquiera de las partes notifique por escrito su voluntad de no renovarlo con al menos treinta (30) días continuos de anticipación a la fecha de vencimiento. Asimismo, LA ENTIDAD DE TRABAJO se reserva la facultad de rescindir el contrato de manera unilateral antes de su vencimiento por: a) Incumplimiento grave de las obligaciones legales/técnicas; b) Deficiencia comprobada en la prestación del servicio; c) Incremento desproporcionado no pactado en las tarifas. De igual manera, MÉDICO EXPRESS, C.A. podrá suspender o rescindir el contrato unilateralmente ante el incumplimiento moroso en el pago oportuno de las cuotas acordadas.
           </p>
 
           <p class="doc-p" style="margin-top:12px;">
-            Se firman dos (02) ejemplares de un mismo tenor en Puerto Ordaz, Municipio Caroní, Estado Bolívar, a los <b>${strInicio}</b>.
+            Se firman dos (02) ejemplares de un mismo tenor y a un solo efecto, en la ciudad de Puerto Ordaz, Municipio Caroní del Estado Bolívar, a los <b>${strInicio}</b>.
           </p>
 
           <div class="firmas-grid">
@@ -1460,6 +1551,49 @@
           </div>
         `;
       }
+    }
+
+
+    function copiarResumenPortapapeles() {
+      const d = currentDocData || leerFormulario();
+      if (!d.empresa) {
+        showToast("Escribe el nombre de la empresa o solicitante primero.");
+        return;
+      }
+      const texto = construirResumenTexto(d).replace(/\*/g, "");
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(texto).then(() => {
+          showToast("Resumen copiado al portapapeles.");
+        }).catch(() => {
+          showToast("No se pudo copiar automáticamente.");
+        });
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = texto;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        showToast("Resumen copiado al portapapeles.");
+      }
+    }
+
+    function exportarHistorialJSON() {
+      const data = getHistorial();
+      if (!data.length) {
+        showToast("No hay cotizaciones en el historial para exportar.");
+        return;
+      }
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "cotizaciones-ssst-medico-express-" + new Date().toISOString().slice(0, 10) + ".json";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast("Historial exportado en JSON.");
     }
 
     document.getElementById("fechaCot").value = new Date().toISOString().slice(0, 10);
