@@ -82,6 +82,7 @@
       display: flex;
       gap: 8px;
       flex-wrap: wrap;
+      align-items: center;
     }
 
     .tab-btn {
@@ -222,12 +223,16 @@
 
     .totals-box {
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 12px;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
       margin-top: 12px;
     }
 
-    @media (max-width: 720px) {
+    @media (max-width: 860px) {
+      .totals-box { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    @media (max-width: 520px) {
       .totals-box { grid-template-columns: 1fr; }
     }
 
@@ -235,22 +240,41 @@
       background: var(--azul-claro);
       border: 1px solid #c3d7f2;
       border-radius: 10px;
-      padding: 14px;
+      padding: 12px 14px;
+    }
+
+    .total-card.destacado {
+      background: var(--verde-claro);
+      border-color: #a9d6b8;
     }
 
     .total-label {
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 700;
       color: var(--azul);
       text-transform: uppercase;
     }
 
+    .total-card.destacado .total-label {
+      color: var(--verde);
+    }
+
     .total-amount {
-      font-size: 24px;
+      font-size: 22px;
       font-weight: 800;
       color: var(--azul-oscuro);
       margin-top: 4px;
       word-break: break-word;
+    }
+
+    .total-card.destacado .total-amount {
+      color: var(--verde);
+    }
+
+    .helper-hint {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 6px;
     }
 
     details.ajuste-box {
@@ -284,6 +308,12 @@
     .baremo-table th {
       background: var(--azul-claro);
       color: var(--azul-oscuro);
+    }
+
+    .inline-num {
+      width: 84px;
+      padding: 6px 8px;
+      font-size: 13px;
     }
 
     .actions-row {
@@ -473,6 +503,10 @@
       display: none;
     }
 
+    .cliente-oculto {
+      display: none !important;
+    }
+
     @media print {
       header, .no-print, .toast { display: none !important; }
       body { background: #fff; }
@@ -494,8 +528,12 @@
       </div>
       <div class="nav-tabs">
         <button class="tab-btn active" data-tab="cotizar" onclick="switchTab('cotizar')">Cotizar Rápido</button>
-        <button class="tab-btn" data-tab="historial" onclick="switchTab('historial')">Historial (<span id="histCount">0</span>)</button>
-        <button class="tab-btn" data-tab="documento" onclick="switchTab('documento')">Propuesta / Contrato</button>
+        <button class="tab-btn admin-only" data-tab="historial" onclick="switchTab('historial')">Historial (<span id="histCount">0</span>)</button>
+        <button class="tab-btn admin-only" data-tab="documento" onclick="switchTab('documento')">Propuesta / Contrato</button>
+        <select id="modoAcceso" onchange="aplicarModoAcceso()" style="width:auto;padding:7px 10px;font-size:12px;font-weight:700;border-radius:8px;">
+          <option value="INTERNO">Modo Equipo Médico Express</option>
+          <option value="CLIENTE">Modo Cliente (Propuesta Personalizada)</option>
+        </select>
       </div>
     </div>
   </header>
@@ -513,6 +551,7 @@
               <button type="button" onclick="stepTrab(1)">+</button>
             </div>
             <div class="quick-chips">
+              <button type="button" class="chip" onclick="setTrab(1)">1 trab.</button>
               <button type="button" class="chip" onclick="setTrab(6)">6 trab.</button>
               <button type="button" class="chip" onclick="setTrab(10)">10 trab.</button>
               <button type="button" class="chip" onclick="setTrab(15)">15 trab.</button>
@@ -546,9 +585,13 @@
             <div class="total-label">Adicionales Baremo / Lista</div>
             <div class="total-amount" id="montoBaremoView">$0,00</div>
           </div>
+          <div class="total-card destacado">
+            <div class="total-label">Total Inicial + Baremo</div>
+            <div class="total-amount" id="montoTotalGeneralView">$1.750,00</div>
+          </div>
         </div>
 
-        <details class="ajuste-box">
+        <details class="ajuste-box admin-only">
           <summary>Ajuste Gerencial / Tarifa Especial (Opcional)</summary>
           <div class="grid-2" style="margin-top:10px;">
             <div class="field">
@@ -573,7 +616,7 @@
               <option value="PACKS">Pack Médico Laboral (Opciones 1–5)</option>
               <option value="QX_SEGUROS">Paquetes Quirúrgicos — Seguros</option>
               <option value="QX_PART">Paquetes Quirúrgicos — Particular</option>
-              <option value="CUSTOM">Ítem Personalizado</option>
+              <option value="CUSTOM">Ítem Personalizado (Suma automática)</option>
             </select>
           </div>
           <div class="field">
@@ -582,17 +625,18 @@
           </div>
           <div class="field">
             <label for="baremoCant">Cantidad</label>
-            <input type="number" id="baremoCant" min="1" value="1" />
+            <input type="number" id="baremoCant" min="1" value="1" oninput="recalcular()" />
           </div>
           <div class="field">
             <label for="baremoPrecio">Monto Unit. ($)</label>
-            <input type="number" step="0.01" id="baremoPrecio" min="0" value="0" />
+            <input type="number" step="0.01" id="baremoPrecio" min="0" value="0" oninput="recalcular()" />
           </div>
         </div>
 
         <div class="field" style="margin-top:10px;">
-          <label for="baremoDetalle">Descripción / Alcance del Ítem (editable antes de cargar)</label>
-          <input type="text" id="baremoDetalle" placeholder="Detalle del perfil, pack o intervención..." />
+          <label for="baremoDetalle">Descripción / Alcance del Ítem (escribe ej. "hematologia + evaluacion" para sumar según baremo)</label>
+          <input type="text" id="baremoDetalle" placeholder="Ej. hematologia + evaluacion + glicemia + audiometria" oninput="onDetalleInput()" />
+          <div class="helper-hint" id="baremoMatchHint">Escribe conceptos separados por +, , o / para calcular automáticamente según el baremo, o ajusta el monto libremente.</div>
         </div>
 
         <div class="actions-row">
@@ -667,7 +711,7 @@
         </div>
 
         <div class="actions-row">
-          <button type="button" class="btn btn-primary" onclick="guardarYGenerarPropuesta()">Guardar y Generar Propuesta / PDF</button>
+          <button type="button" class="btn btn-primary admin-only" onclick="guardarYGenerarPropuesta()">Guardar y Generar Propuesta / PDF</button>
           <button type="button" class="btn btn-whatsapp" onclick="enviarWhatsApp()">Enviar por WhatsApp</button>
           <button type="button" class="btn btn-mail" onclick="enviarCorreo()">Enviar por Correo</button>
           <button type="button" class="btn btn-secondary" onclick="limpiarFormulario()">Limpiar Campos</button>
@@ -733,8 +777,28 @@
       QX_SEGUROS: [["Apendicitis", 3400.0], ["Bartolinitis", 1800.0], ["Cesárea", 3400.0], ["Cierre Colostomía + Rest. De Tránsito", 4570.0], ["Colecistectomia", 3700.0], ["Colectomías Parciales", 5410.0], ["Colectomías Totales", 9870.0], ["Combinación de Hernias", 7810.0], ["Conización", 2200.0], ["Cura de Prolapso", 3500.0], ["Cura de Prolapso Anterior y Posterior", 5630.0], ["Drenajes de Abcesos Complejos", 3110.0], ["Drenajes de Abcesos Sencillos", 1990.0], ["Esterilización Femenina", 2600.0], ["Hemorroidectomia Complejas", 3800.0], ["Hemorroidectomia Simple", 2530.0], ["Hernia Crural Bilateral", 3250.0], ["Hernia Crural Unilateral", 2710.0], ["Hernia Crural Unilateral con Eventración", 2990.0], ["Hernia Epigástrica", 2530.0], ["Hernia Inguinal Unilateral", 2800.0], ["Hernia Inguinal Bilateral", 3500.0], ["Hernia Umbilical", 2000.0], ["Hidrocelectomía", 2000.0], ["Histerectomía Abdominal", 4340.0], ["Histerectomia Vag. + Cura Prolapso", 6800.0], ["Histerectomía Vaginal", 4740.0], ["Intrauterino", 1620.0], ["Legrado Uterino", 1900.0], ["Lipomas", 1870.0], ["Mastectomía Parciales Bilaterales", 3810.0], ["Mastectomía Parciales y Unilaterales", 2890.0], ["Mastectomía Radical / Vaciam. Axilar", 9050.0], ["Mastectomía Total Bilateral", 7490.0], ["Mastectomía Total Unilateral", 4330.0], ["Miomatosis Uterina", 3900.0], ["Ooforectomía Total o Parcial", 3610.0], ["Parotidectomía", 6930.0], ["Parto Normal", 3200.0], ["Protocolo de Ovario", 8190.0], ["Quistes Pilonidales", 3070.0], ["Tiroidectomía Parcial", 3810.0], ["Tiroidectomía Total", 5470.0], ["Toma de Biopsia", 1620.0], ["Tumor de Ovario", 3610.0], ["Tumores de Glándulas Salivares", 3610.0], ["Tumores de Partes Blandas", 1990.0], ["Varicocele Bilateral", 2890.0], ["Varicocele Unilateral", 2170.0], ["Vasectomía", 2170.0]].map(x => ({ label: "Paquete Quirúrgico (Seguros): " + x[0], precio: x[1] })),
       QX_PART: [["Apendicitis", 1750.0], ["Bartolinitis", 1110.0], ["Cesárea", 850.0], ["Cierre Colostomía + Rest. De Tránsito", 3040.0], ["Colecistectomia", 2130.0], ["Colectomías Parciales", 2850.0], ["Colectomías Totales", 5450.0], ["Combinación de Hernias", 4340.0], ["Conización", 700.0], ["Cura de Prolapso", 1930.0], ["Cura de Prolapso Anterior y Posterior", 3250.0], ["Drenajes de Abcesos Complejos", 1500.0], ["Drenajes de Abcesos Sencillos", 650.0], ["Esterilización Femenina", 1140.0], ["Hemorroidectomia Complejas", 2150.0], ["Hemorroidectomia Simple", 1210.0], ["Hernia Crural Bilateral", 1670.0], ["Hernia Crural Unilateral", 1370.0], ["Hernia Epigástrica", 940.0], ["Hernia Inguinal", 1390.0], ["Hernia Inguinal Bilateral", 1690.0], ["Hernia Umbilical", 940.0], ["Hernia Umbilical con Eventración", 1550.0], ["Hidrocelectomía", 600.0], ["Histerectomía Abdominal", 2520.0], ["Histerectomia Vag. + Cura Prolapso", 3450.0], ["Histerectomía Vaginal", 2520.0], ["Intrauterino", 1030.0], ["Legrado Uterino", 1060.0], ["Lipomas", 970.0], ["Mastectomía Parciales Bilaterales", 2030.0], ["Mastectomía Parciales y Unilaterales", 1570.0], ["Mastectomía Radical / Vaciam. Axilar", 4740.0], ["Mastectomía Total Bilateral", 3930.0], ["Mastectomía Total Unilateral", 2390.0], ["Miomatosis Uterina", 3500.0], ["Ooforectomía Total o Parcial", 1880.0], ["Parotidectomía", 3590.0], ["Parto Normal", 600.0], ["Protocolo de Ovario", 4130.0], ["Quistes Pilonidales", 1600.0], ["Tiroidectomía Parcial", 1890.0], ["Tiroidectomía Total", 3000.0], ["Toma de Biopsia", 610.0], ["Tumor de Ovario", 3010.0], ["Tumores de Glándulas Salivares", 1840.0], ["Tumores de Partes Blandas", 940.0], ["Varicocele Bilateral", 1370.0], ["Varicocele Unilateral", 700.0], ["Vasectomía", 1010.0]].map(x => ({ label: "Paquete Quirúrgico (Particular): " + x[0], precio: x[1] })),
       CUSTOM: [
-        { label: "Concepto Personalizado (Escribir descripción y monto)", precio: 0.00 }
+        { label: "Concepto Personalizado (Suma automática según baremo)", precio: 0.00 }
       ]
+    };
+
+    // Conceptos unitarios de referencia para suma automática en Ítem Personalizado
+    const CONCEPTO_PRECIOS = {
+      "evaluacion": 15.00,
+      "evaluacion medica": 15.00,
+      "evaluacion medica ocupacional": 15.00,
+      "consulta medica ocupacional": 20.00,
+      "consulta ocupacional": 20.00,
+      "hematologia": 10.00,
+      "hematologia completa": 10.00,
+      "glicemia": 5.00,
+      "audiometria": 15.00,
+      "espirometria": 15.00,
+      "electrocardiograma": 15.00,
+      "orina": 5.00,
+      "snellen": 5.00,
+      "agudeza visual": 5.00,
+      "psicotecnico": 40.00,
+      "estudio psicotecnico": 40.00
     };
 
     const STORAGE_KEY = "medico_express_ssst_cotizaciones_v2";
@@ -752,6 +816,83 @@
 
     function fmtUSD(val) {
       return "$" + Number(val || 0).toLocaleString("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function parseNum(val) {
+      if (typeof val === "number") return isNaN(val) ? 0 : val;
+      const limpio = String(val || "").replace(",", ".").replace(/[^0-9.-]/g, "");
+      const n = parseFloat(limpio);
+      return isNaN(n) ? 0 : n;
+    }
+
+    function normalizarTxt(str) {
+      return String(str || "")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .trim();
+    }
+
+    function calcularSumaDesdeBaremoTexto(texto) {
+      const limpio = normalizarTxt(texto);
+      if (!limpio) return { total: 0, detalle: [] };
+
+      const partes = limpio.split(/\s*(?:\+|,|\/|\by\b)\s*/).filter(Boolean);
+      let total = 0;
+      const detalle = [];
+
+      // Flatten catalog entries for matching
+      const todasEntradas = [
+        ...Object.entries(CONCEPTO_PRECIOS).map(([k, v]) => ({ clave: normalizarTxt(k), precio: v, nombre: k })),
+        ...Object.values(BAREMO_CATALOGO).flat().map(x => ({ clave: normalizarTxt(x.label), precio: Number(x.precio) || 0, nombre: x.label }))
+      ];
+
+      for (const parte of partes) {
+        if (CONCEPTO_PRECIOS[parte] !== undefined) {
+          const p = Number(CONCEPTO_PRECIOS[parte]) || 0;
+          total += p;
+          detalle.push(`${parte} (${fmtUSD(p)})`);
+          continue;
+        }
+        const match = todasEntradas.find(e => e.precio > 0 && (e.clave.includes(parte) || parte.includes(e.clave)));
+        if (match) {
+          total += match.precio;
+          detalle.push(`${parte} (${fmtUSD(match.precio)})`);
+        }
+      }
+
+      return { total, detalle };
+    }
+
+    function onDetalleInput() {
+      const cat = document.getElementById("baremoCategoria").value;
+      const txt = document.getElementById("baremoDetalle").value;
+      const hintEl = document.getElementById("baremoMatchHint");
+
+      if (cat === "CUSTOM" || txt.includes("+") || txt.includes(",") || txt.includes("/") || /\by\b/i.test(txt)) {
+        const res = calcularSumaDesdeBaremoTexto(txt);
+        if (res.total > 0) {
+          document.getElementById("baremoPrecio").value = res.total.toFixed(2);
+          hintEl.textContent = "Suma automática según baremo: " + res.detalle.join(" + ") + " = " + fmtUSD(res.total);
+        } else {
+          hintEl.textContent = "Escribe conceptos separados por +, , o / para calcular automáticamente según el baremo, o ajusta el monto libremente.";
+        }
+      }
+      recalcular();
+    }
+
+    function aplicarModoAcceso() {
+      const modo = document.getElementById("modoAcceso").value;
+      const esCliente = modo === "CLIENTE";
+      document.querySelectorAll(".admin-only").forEach(el => {
+        el.classList.toggle("cliente-oculto", esCliente);
+      });
+      if (esCliente) {
+        switchTab("cotizar");
+        showToast("Modo Cliente activado: arma tu propuesta y envíala por WhatsApp o Correo.");
+      } else {
+        showToast("Modo Equipo Médico Express activado.");
+      }
     }
 
     function showToast(msg) {
@@ -787,12 +928,23 @@
       if (!item) return;
       document.getElementById("baremoPrecio").value = item.precio.toFixed(2);
       document.getElementById("baremoDetalle").value = cat === "CUSTOM" ? "" : item.label;
+      document.getElementById("baremoMatchHint").textContent = "Escribe conceptos separados por +, , o / para calcular automáticamente según el baremo, o ajusta el monto libremente.";
+      recalcular();
     }
 
     function agregarItemBaremo() {
-      const detalle = (document.getElementById("baremoDetalle").value || "").trim() || "Servicio Baremo Médico Express";
+      let detalle = (document.getElementById("baremoDetalle").value || "").trim() || "Servicio Baremo Médico Express";
       const cant = Math.max(1, parseInt(document.getElementById("baremoCant").value, 10) || 1);
-      const precio = Math.max(0, parseFloat(document.getElementById("baremoPrecio").value) || 0);
+      let precio = Math.max(0, parseNum(document.getElementById("baremoPrecio").value));
+
+      // Si el precio está en 0 pero el texto combina conceptos del baremo, sumar automáticamente
+      if (precio === 0) {
+        const auto = calcularSumaDesdeBaremoTexto(detalle);
+        if (auto.total > 0) {
+          precio = auto.total;
+          document.getElementById("baremoPrecio").value = precio.toFixed(2);
+        }
+      }
 
       baremoItems.push({
         id: "BAR-" + Date.now() + "-" + Math.floor(Math.random() * 100),
@@ -805,7 +957,26 @@
       document.getElementById("baremoCant").value = 1;
       renderBaremoTabla();
       recalcular();
-      showToast("Ítem cargado a la propuesta.");
+      showToast("Ítem cargado y sumado automáticamente.");
+    }
+
+    function actualizarFilaBaremo(id, campo, valor) {
+      const item = baremoItems.find(x => x.id === id);
+      if (!item) return;
+      if (campo === "cantidad") {
+        item.cantidad = Math.max(1, parseInt(valor, 10) || 1);
+      } else if (campo === "unitario") {
+        item.unitario = Math.max(0, parseNum(valor));
+      } else if (campo === "concepto") {
+        item.concepto = valor;
+        const auto = calcularSumaDesdeBaremoTexto(valor);
+        if (auto.total > 0) {
+          item.unitario = auto.total;
+        }
+      }
+      item.subtotal = item.cantidad * item.unitario;
+      renderBaremoTabla();
+      recalcular();
     }
 
     function eliminarItemBaremo(id) {
@@ -829,9 +1000,9 @@
       }
       tbody.innerHTML = baremoItems.map(item => `
         <tr>
-          <td>${item.concepto}</td>
-          <td>${item.cantidad}</td>
-          <td>${fmtUSD(item.unitario)}</td>
+          <td><input type="text" value="${item.concepto.replace(/"/g, '&quot;')}" onchange="actualizarFilaBaremo('${item.id}', 'concepto', this.value)" /></td>
+          <td><input type="number" class="inline-num" min="1" value="${item.cantidad}" oninput="actualizarFilaBaremo('${item.id}', 'cantidad', this.value)" /></td>
+          <td><input type="number" class="inline-num" step="0.01" min="0" value="${Number(item.unitario).toFixed(2)}" oninput="actualizarFilaBaremo('${item.id}', 'unitario', this.value)" /></td>
           <td><b>${fmtUSD(item.subtotal)}</b></td>
           <td><button type="button" class="btn btn-danger btn-sm" onclick="eliminarItemBaremo('${item.id}')">Quitar</button></td>
         </tr>
@@ -846,17 +1017,19 @@
       const trab = Math.max(1, Math.min(160, parseInt(document.getElementById("trabajadores").value, 10) || 1));
       const plan = document.getElementById("planTarifa").value;
       const base = buscarTarifa(trab, plan);
-      const ajIni = parseFloat(document.getElementById("ajusteInicial").value);
-      const ajMes = parseFloat(document.getElementById("ajusteMensual").value);
+      const ajIni = parseNum(document.getElementById("ajusteInicial")?.value);
+      const ajMes = parseNum(document.getElementById("ajusteMensual")?.value);
 
-      const iniFinal = !isNaN(ajIni) && ajIni > 0 ? ajIni : base.inicial;
-      const mesFinal = !isNaN(ajMes) && ajMes > 0 ? ajMes : base.mensual;
+      const iniFinal = ajIni > 0 ? ajIni : base.inicial;
+      const mesFinal = ajMes > 0 ? ajMes : base.mensual;
       const baremoTotal = calcularTotalBaremo();
+      const totalGeneralInicial = iniFinal + baremoTotal;
 
       document.getElementById("montoInicialView").textContent = fmtUSD(iniFinal);
       document.getElementById("montoMensualView").textContent = fmtUSD(mesFinal);
       document.getElementById("montoBaremoView").textContent = fmtUSD(baremoTotal);
-      return { trab, plan, iniFinal, mesFinal, baremoTotal };
+      document.getElementById("montoTotalGeneralView").textContent = fmtUSD(totalGeneralInicial);
+      return { trab, plan, iniFinal, mesFinal, baremoTotal, totalGeneralInicial };
     }
 
     function stepTrab(delta) {
@@ -885,6 +1058,7 @@
     }
 
     function switchTab(tab) {
+      if (document.getElementById("modoAcceso").value === "CLIENTE" && tab !== "cotizar") return;
       document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
       document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
       document.getElementById("panel-" + tab).classList.add("active");
@@ -893,7 +1067,7 @@
     }
 
     function leerFormulario() {
-      const { trab, plan, iniFinal, mesFinal, baremoTotal } = recalcular();
+      const { trab, plan, iniFinal, mesFinal, baremoTotal, totalGeneralInicial } = recalcular();
       const tipoServicio = plan === "BASICO" ? "SSST Básico Mancomunado" : "SSST Integral Mancomunado Tipo II";
       return {
         id: "COT-" + Date.now().toString().slice(-6),
@@ -905,6 +1079,7 @@
         mensual: mesFinal,
         baremoItems: baremoItems.map(x => ({ ...x })),
         baremoTotal,
+        totalGeneralInicial,
         notaPersonalizada: document.getElementById("notaPersonalizada").value.trim(),
         empresa: document.getElementById("empresa").value.trim(),
         rif: document.getElementById("rif").value.trim(),
@@ -928,11 +1103,12 @@
       return (
         `*MÉDICO EXPRESS, C.A.* (RIF: J-40843158-0)\n` +
         `Propuesta Personalizada: *${d.tipoServicio}*\n` +
-        `Empresa: *${d.empresa}*${d.rif ? " (" + d.rif + ")" : ""}\n` +
+        `Empresa / Solicitante: *${d.empresa}*${d.rif ? " (" + d.rif + ")" : ""}${d.cedulaRep ? " · C.I.: " + d.cedulaRep : ""}\n` +
         `Trabajadores: *${d.trabajadores}*\n` +
         `Inicial por Gestión: *${fmtUSD(d.inicial)}*\n` +
         `Mensualidad por Gestión: *${fmtUSD(d.mensual)}*` +
         baremoLineas +
+        `\nTotal Inicial + Baremo: *${fmtUSD(d.totalGeneralInicial || (d.inicial + d.baremoTotal))}*` +
         notaLinea +
         `\nSede: Torre Colón, Alta Vista, Puerto Ordaz · Ventas: 0424 935 0254`
       );
@@ -941,7 +1117,7 @@
     function guardarYGenerarPropuesta() {
       const data = leerFormulario();
       if (!data.empresa) {
-        showToast("Escribe el nombre de la empresa antes de generar.");
+        showToast("Escribe el nombre de la empresa o solicitante antes de generar.");
         document.getElementById("empresa").focus();
         return;
       }
@@ -958,7 +1134,7 @@
     function enviarWhatsApp() {
       const d = currentDocData || leerFormulario();
       if (!d.empresa) {
-        showToast("Escribe el nombre de la empresa primero.");
+        showToast("Escribe el nombre de la empresa o solicitante primero.");
         return;
       }
       const msg = construirResumenTexto(d);
@@ -968,7 +1144,7 @@
     function enviarCorreo() {
       const d = currentDocData || leerFormulario();
       if (!d.empresa) {
-        showToast("Escribe el nombre de la empresa primero.");
+        showToast("Escribe el nombre de la empresa o solicitante primero.");
         return;
       }
       const subject = `Propuesta SSST — ${d.empresa} (${d.tipoServicio})`;
@@ -979,7 +1155,7 @@
 
     function limpiarFormulario() {
       ["empresa","rif","direccion","indole","telefono","correo","contacto","repLegal","cedulaRep","telRep","ajusteInicial","ajusteMensual","notaPersonalizada"]
-        .forEach(id => { document.getElementById(id).value = ""; });
+        .forEach(id => { if (document.getElementById(id)) document.getElementById(id).value = ""; });
       document.getElementById("trabajadores").value = 40;
       baremoItems = [];
       renderBaremoTabla();
@@ -1002,12 +1178,13 @@
       }
       cont.innerHTML = hist.map(item => {
         const bSub = calcularTotalBaremo(item.baremoItems);
+        const totIni = (Number(item.inicial) || 0) + bSub;
         return `
           <div class="quote-item">
             <div class="quote-top">
               <div>
                 <strong>${item.empresa}</strong> ${item.rif ? "· " + item.rif : ""}<br/>
-                <small style="color:var(--muted);">${item.tipoServicio} · Fecha: ${item.fecha} · ${item.trabajadores} trab. · Inicial: <b>${fmtUSD(item.inicial)}</b> · Mensual: <b>${fmtUSD(item.mensual)}</b>${bSub > 0 ? " · Baremo: <b>" + fmtUSD(bSub) + "</b>" : ""}</small>
+                <small style="color:var(--muted);">${item.tipoServicio} · Fecha: ${item.fecha} · ${item.trabajadores} trab. · Inicial: <b>${fmtUSD(item.inicial)}</b> · Mensual: <b>${fmtUSD(item.mensual)}</b>${bSub > 0 ? " · Baremo: <b>" + fmtUSD(bSub) + "</b>" : ""} · Total Inicial: <b>${fmtUSD(totIni)}</b></small>
               </div>
               <span class="badge ${item.estado === "CONTRATO GENERADO" ? "badge-contrato" : "badge-pendiente"}">${item.estado}</span>
             </div>
@@ -1092,6 +1269,7 @@
 
       const bItems = Array.isArray(d.baremoItems) ? d.baremoItems : [];
       const bTotal = calcularTotalBaremo(bItems);
+      const totIniConBaremo = (Number(d.inicial) || 0) + bTotal;
       const baremoHtml = bItems.length ? `
         <div class="doc-section-h">Baremo / Perfiles Laborales y Servicios Personalizados</div>
         <table class="doc-table">
@@ -1115,6 +1293,10 @@
             <tr>
               <td colspan="3"><b>Total Adicionales Baremo</b></td>
               <td><b>${fmtUSD(bTotal)}</b></td>
+            </tr>
+            <tr>
+              <td colspan="3"><b>Total General Inicial + Baremo</b></td>
+              <td><b>${fmtUSD(totIniConBaremo)}</b></td>
             </tr>
           </tbody>
         </table>
@@ -1154,6 +1336,7 @@
                 <th>Trabajadores</th>
                 <th>Inicial por Gestión</th>
                 <th>Mensualidad por Gestión</th>
+                <th>Total Inicial + Baremo</th>
               </tr>
             </thead>
             <tbody>
@@ -1161,6 +1344,7 @@
                 <td>${d.trabajadores}</td>
                 <td><b>${fmtUSD(d.inicial)}</b></td>
                 <td><b>${fmtUSD(d.mensual)}</b></td>
+                <td><b>${fmtUSD(totIniConBaremo)}</b></td>
               </tr>
             </tbody>
           </table>
@@ -1233,6 +1417,7 @@
                 <th>Cantidad de Trabajadores</th>
                 <th>Inicial por Gestión</th>
                 <th>Mensualidad por Gestión</th>
+                <th>Total Inicial + Baremo</th>
               </tr>
             </thead>
             <tbody>
@@ -1240,6 +1425,7 @@
                 <td>${d.trabajadores}</td>
                 <td><b>${fmtUSD(d.inicial)}</b></td>
                 <td><b>${fmtUSD(d.mensual)}</b></td>
+                <td><b>${fmtUSD(totIniConBaremo)}</b></td>
               </tr>
             </tbody>
           </table>
