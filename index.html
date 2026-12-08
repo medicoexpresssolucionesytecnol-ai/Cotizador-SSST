@@ -485,6 +485,66 @@
       margin-top: 36px;
     }
 
+
+    .firma-box-wrap {
+      border: 1px dashed #9cb4d4;
+      background: #fafcff;
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 10px;
+      text-align: center;
+    }
+
+    .firma-canvas {
+      width: 100%;
+      max-width: 340px;
+      height: 120px;
+      background: #fff;
+      border: 1px solid #b8c4d4;
+      border-radius: 8px;
+      touch-action: none;
+      cursor: crosshair;
+      display: block;
+      margin: 0 auto;
+    }
+
+    .firma-preview-img {
+      max-width: 260px;
+      max-height: 95px;
+      object-fit: contain;
+      display: block;
+      margin: 0 auto 4px;
+    }
+
+    .firma-stamp {
+      font-size: 10px;
+      color: var(--verde);
+      font-weight: 700;
+      margin-top: 4px;
+    }
+
+    .firma-controls {
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 8px;
+      flex-wrap: wrap;
+    }
+
+    .link-firma-banner {
+      background: #eef4fc;
+      border: 1px solid #c3d7f2;
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 14px;
+      font-size: 13px;
+    }
+
+    @media print {
+      .firma-controls, .firma-box-wrap.sin-firma, .link-firma-banner { display: none !important; }
+      .firma-box-wrap { border: none; background: transparent; padding: 0; margin-bottom: 2px; }
+    }
+
     .toast {
       position: fixed;
       bottom: 16px;
@@ -737,7 +797,9 @@
 
         <div class="actions-row">
           <button type="button" class="btn btn-primary admin-only" onclick="guardarYGenerarPropuesta()">Guardar y Generar Propuesta / PDF</button>
-          <button type="button" class="btn btn-whatsapp" onclick="enviarWhatsApp()">Enviar por WhatsApp</button>
+          <button type="button" class="btn btn-whatsapp" onclick="enviarContratoFirmaWhatsApp()">Enviar Contrato para Firma (WhatsApp)</button>
+          <button type="button" class="btn btn-secondary" onclick="copiarEnlaceFirma()">Copiar Enlace de Firma</button>
+          <button type="button" class="btn btn-whatsapp" onclick="enviarWhatsApp()">Resumen WhatsApp</button>
           <button type="button" class="btn btn-mail" onclick="enviarCorreo()">Enviar por Correo</button>
           <button type="button" class="btn btn-secondary" onclick="limpiarFormulario()">Limpiar Campos</button>
           <button type="button" class="btn btn-secondary" onclick="copiarResumenPortapapeles()">Copiar Resumen</button>
@@ -1201,7 +1263,7 @@
       setHistorial(hist);
       currentDocData = data;
       currentDocMode = "propuesta";
-      renderDocumento();
+      if (!cargarContratoDesdeHash()) { renderDocumento(); }
       switchTab("documento");
       showToast("Cotización guardada y propuesta lista.");
     }
@@ -1606,16 +1668,49 @@
             Se firman dos (02) ejemplares de un mismo tenor y a un solo efecto, en la ciudad de Puerto Ordaz, Municipio Caroní del Estado Bolívar, a los <b>${strInicio}</b>.
           </p>
 
+          <div class="link-firma-banner no-print" id="bannerFirmaDigital">
+            <b>Firma Digital en Teléfono / Tablet:</b> El representante legal puede firmar directamente en el recuadro táctil abajo (en sitio o abriendo el enlace enviado por WhatsApp) y luego guardar o imprimir/enviar el contrato firmado.
+          </div>
+
           <div class="firmas-grid">
             <div>
-              <div class="firma-linea">
+              <div class="firma-box-wrap ${d.firmaMedico ? '' : 'sin-firma'}">
+                ${d.firmaMedico
+                  ? `<img src="${d.firmaMedico}" class="firma-preview-img" alt="Firma Médico Express" />
+                     <div class="firma-stamp">Firmado digitalmente · ${d.firmaMedicoFecha || ""}</div>`
+                  : `<canvas id="canvasFirmaMedico" class="firma-canvas" width="340" height="120"></canvas>`
+                }
+                <div class="firma-controls no-print">
+                  ${d.firmaMedico
+                    ? `<button type="button" class="btn btn-danger btn-sm" onclick="borrarFirma('medico')">Borrar Firma</button>`
+                    : `<button type="button" class="btn btn-secondary btn-sm" onclick="limpiarCanvasFirma('canvasFirmaMedico')">Limpiar</button>
+                       <button type="button" class="btn btn-success btn-sm" onclick="guardarFirmaCanvas('medico', 'canvasFirmaMedico')">Confirmar Firma</button>`
+                  }
+                </div>
+              </div>
+              <div class="firma-linea" style="margin-top:8px;">
                 <b>POR MÉDICO EXPRESS, C.A.</b><br/>
                 DENNI SIMON FIGUERA · Presidente<br/>
                 C.I. N° V-9.903.311 · RIF: J-40843158-0
               </div>
             </div>
+
             <div>
-              <div class="firma-linea">
+              <div class="firma-box-wrap ${d.firmaCliente ? '' : 'sin-firma'}">
+                ${d.firmaCliente
+                  ? `<img src="${d.firmaCliente}" class="firma-preview-img" alt="Firma Representante Legal" />
+                     <div class="firma-stamp">Firmado digitalmente por ${d.repLegal || "Representante"} · ${d.firmaClienteFecha || ""}</div>`
+                  : `<canvas id="canvasFirmaCliente" class="firma-canvas" width="340" height="120"></canvas>`
+                }
+                <div class="firma-controls no-print">
+                  ${d.firmaCliente
+                    ? `<button type="button" class="btn btn-danger btn-sm" onclick="borrarFirma('cliente')">Borrar Firma</button>`
+                    : `<button type="button" class="btn btn-secondary btn-sm" onclick="limpiarCanvasFirma('canvasFirmaCliente')">Limpiar</button>
+                       <button type="button" class="btn btn-success btn-sm" onclick="guardarFirmaCanvas('cliente', 'canvasFirmaCliente')">Confirmar Firma Cliente</button>`
+                  }
+                </div>
+              </div>
+              <div class="firma-linea" style="margin-top:8px;">
                 <b>${d.empresa || "LA ENTIDAD DE TRABAJO"}</b><br/>
                 ${d.repLegal || "Representante Legal"}<br/>
                 C.I. N° ${d.cedulaRep || "____________"} · RIF: ${d.rif || "______________"}
@@ -1623,6 +1718,10 @@
             </div>
           </div>
         `;
+        setTimeout(() => {
+          inicializarCanvasFirma("canvasFirmaMedico");
+          inicializarCanvasFirma("canvasFirmaCliente");
+        }, 20);
       }
     }
 
@@ -1705,6 +1804,212 @@ function copiarResumenPortapapeles() {
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
       showToast("Historial exportado en JSON.");
+    }
+
+
+    function inicializarCanvasFirma(canvasId) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.strokeStyle = "#092752";
+
+      let dibujando = false;
+      canvas.dataset.hasStroke = "0";
+
+      function getPos(e) {
+        const rect = canvas.getBoundingClientRect();
+        const scaleX = canvas.width / rect.width;
+        const scaleY = canvas.height / rect.height;
+        return {
+          x: (e.clientX - rect.left) * scaleX,
+          y: (e.clientY - rect.top) * scaleY
+        };
+      }
+
+      canvas.onpointerdown = (e) => {
+        e.preventDefault();
+        canvas.setPointerCapture(e.pointerId);
+        dibujando = true;
+        canvas.dataset.hasStroke = "1";
+        const p = getPos(e);
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+      };
+
+      canvas.onpointermove = (e) => {
+        if (!dibujando) return;
+        e.preventDefault();
+        const p = getPos(e);
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+      };
+
+      const stopDraw = (e) => {
+        if (!dibujando) return;
+        dibujando = false;
+        try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+      };
+      canvas.onpointerup = stopDraw;
+      canvas.onpointercancel = stopDraw;
+    }
+
+    function limpiarCanvasFirma(canvasId) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      canvas.dataset.hasStroke = "0";
+    }
+
+    function sincronizarDocEnHistorial(doc) {
+      if (!doc || !doc.id) return;
+      const hist = getHistorial();
+      const idx = hist.findIndex(x => x.id === doc.id);
+      if (idx !== -1) {
+        hist[idx] = { ...hist[idx], ...doc };
+        setHistorial(hist);
+      } else {
+        hist.unshift({ ...doc });
+        setHistorial(hist);
+      }
+    }
+
+    function guardarFirmaCanvas(quien, canvasId) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas || canvas.dataset.hasStroke !== "1") {
+        showToast("Dibuja la firma en el recuadro antes de confirmar.");
+        return;
+      }
+      if (!currentDocData) currentDocData = leerFormulario();
+      const dataUrl = canvas.toDataURL("image/png");
+      const ahora = new Date().toLocaleString("es-VE", {
+        day: "2-digit", month: "2-digit", year: "numeric",
+        hour: "2-digit", minute: "2-digit"
+      });
+
+      if (quien === "medico") {
+        currentDocData.firmaMedico = dataUrl;
+        currentDocData.firmaMedicoFecha = ahora;
+      } else {
+        currentDocData.firmaCliente = dataUrl;
+        currentDocData.firmaClienteFecha = ahora;
+        currentDocData.estado = "CONTRATO FIRMADO";
+      }
+
+      sincronizarDocEnHistorial(currentDocData);
+      renderDocumento();
+      showToast("Firma digital registrada en el contrato.");
+    }
+
+    function borrarFirma(quien) {
+      if (!currentDocData) return;
+      if (quien === "medico") {
+        delete currentDocData.firmaMedico;
+        delete currentDocData.firmaMedicoFecha;
+      } else {
+        delete currentDocData.firmaCliente;
+        delete currentDocData.firmaClienteFecha;
+        currentDocData.estado = "CONTRATO GENERADO";
+      }
+      sincronizarDocEnHistorial(currentDocData);
+      renderDocumento();
+      showToast("Firma eliminada. Puedes volver a firmar.");
+    }
+
+    function generarUrlContratoFirma() {
+      const d = currentDocData || leerFormulario();
+      const payload = {
+        id: d.id,
+        fecha: d.fecha,
+        planTarifa: d.planTarifa,
+        modalidad: d.modalidad,
+        nombreEvento: d.nombreEvento,
+        cantEventos: d.cantEventos,
+        tarifaEvento: d.tarifaEvento,
+        adicionalTrab: d.adicionalTrab,
+        tipoServicio: d.tipoServicio,
+        trabajadores: d.trabajadores,
+        inicial: d.inicial,
+        mensual: d.mensual,
+        baremoItems: d.baremoItems || [],
+        baremoTotal: d.baremoTotal || 0,
+        totalGeneralInicial: d.totalGeneralInicial || d.inicial,
+        notaPersonalizada: d.notaPersonalizada || "",
+        empresa: d.empresa || "",
+        rif: d.rif || "",
+        direccion: d.direccion || "",
+        indole: d.indole || "",
+        telefono: d.telefono || "",
+        correo: d.correo || "",
+        contacto: d.contacto || "",
+        repLegal: d.repLegal || "",
+        cedulaRep: d.cedulaRep || "",
+        telRep: d.telRep || "",
+        estado: d.estado || "CONTRATO GENERADO"
+      };
+      const jsonStr = JSON.stringify(payload);
+      const b64 = btoa(unescape(encodeURIComponent(jsonStr)));
+      const baseUrl = window.location.href.split("#")[0];
+      return baseUrl + "#contrato=" + encodeURIComponent(b64);
+    }
+
+    function copiarEnlaceFirma() {
+      const d = currentDocData || leerFormulario();
+      if (!d.empresa) {
+        showToast("Escribe el nombre de la empresa antes de generar el enlace.");
+        return;
+      }
+      const url = generarUrlContratoFirma();
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(() => {
+          showToast("Enlace del contrato para firma copiado.");
+        }).catch(() => showToast("No se pudo copiar el enlace."));
+      }
+    }
+
+    function enviarContratoFirmaWhatsApp() {
+      const d = currentDocData || leerFormulario();
+      if (!d.empresa) {
+        showToast("Escribe el nombre de la empresa antes de enviar.");
+        return;
+      }
+      const url = generarUrlContratoFirma();
+      const telRaw = (d.telRep || d.telefono || "").replace(/[^0-9]/g, "");
+      const waBase = telRaw ? ("https://wa.me/" + telRaw) : "https://wa.me/";
+      const texto =
+        `*MÉDICO EXPRESS, C.A.* — Convenio de Servicios SSST
+` +
+        `Estimado/a *${d.repLegal || "Representante Legal"}* (${d.empresa}):
+` +
+        `Por favor abra el siguiente enlace desde su teléfono para revisar y firmar digitalmente el contrato:
+
+` +
+        url;
+      window.open(waBase + "?text=" + encodeURIComponent(texto), "_blank");
+    }
+
+    function cargarContratoDesdeHash() {
+      const hash = window.location.hash || "";
+      if (!hash.startsWith("#contrato=")) return false;
+      try {
+        const b64 = decodeURIComponent(hash.slice("#contrato=".length));
+        const jsonStr = decodeURIComponent(escape(atob(b64)));
+        const data = JSON.parse(jsonStr);
+        if (data && data.empresa) {
+          currentDocData = data;
+          currentDocMode = "contrato";
+          renderDocumento();
+          switchTab("documento");
+          showToast("Contrato cargado. Desliza hasta el final para firmar con tu dedo.");
+          return true;
+        }
+      } catch (e) {
+        console.error("Error cargando contrato desde enlace:", e);
+      }
+      return false;
     }
 
     document.getElementById("fechaCot").value = new Date().toISOString().slice(0, 10);
