@@ -562,6 +562,73 @@
       display: none;
     }
 
+    .solo-baremo-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      background: var(--azul-claro);
+      border: 1px solid #b8cde8;
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+    }
+
+    .solo-baremo-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--azul-oscuro);
+      user-select: none;
+    }
+
+    .solo-baremo-toggle input {
+      position: absolute;
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .solo-baremo-slider {
+      position: relative;
+      width: 44px;
+      height: 24px;
+      background: #9fb3c8;
+      border-radius: 999px;
+      transition: background 0.2s ease;
+      flex-shrink: 0;
+    }
+
+    .solo-baremo-slider::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 0.2s ease;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    }
+
+    .solo-baremo-toggle input:checked + .solo-baremo-slider {
+      background: var(--verde);
+    }
+
+    .solo-baremo-toggle input:checked + .solo-baremo-slider::after {
+      transform: translateX(20px);
+    }
+
+    .solo-baremo-note {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
     .cliente-oculto {
       display: none !important;
     }
@@ -812,6 +879,14 @@
     <section id="panel-baremos" class="panel">
       <div class="card">
         <h2 class="section-title">Cotización por Baremos — Perfiles, Packs y Cirugías</h2>
+        <div class="solo-baremo-bar">
+          <label class="solo-baremo-toggle" for="soloBaremoSwitch">
+            <input type="checkbox" id="soloBaremoSwitch" onchange="onSoloBaremoChange()" />
+            <span class="solo-baremo-slider"></span>
+            <span>Cotizar solo baremos (sin SSST)</span>
+          </label>
+          <span class="solo-baremo-note" id="soloBaremoStatusText">Desactivado: aplica la estructura SSST actual.</span>
+        </div>
         <div id="hostBaremoCatalogo"></div>
         <div class="totals-box" style="margin-top:14px;">
           <div class="total-card">
@@ -1175,16 +1250,43 @@
       }
     }
 
-    function actualizarTotalesPestanaBaremos() {
-      const calc = recalcular();
+    function esModoSoloBaremo() {
+      return Boolean(document.getElementById("soloBaremoSwitch")?.checked);
+    }
+
+    function onSoloBaremoChange() {
+      const activo = esModoSoloBaremo();
+      const statusEl = document.getElementById("soloBaremoStatusText");
+      if (statusEl) {
+        statusEl.textContent = activo
+          ? "Activado: Inicial y Mensualidad SSST en $0,00; Total General = Total Lista Baremo y propuesta sin bloques SSST."
+          : "Desactivado: aplica la estructura SSST actual.";
+      }
+      actualizarTotalesPestanaBaremos();
+      if (currentDocData) {
+        currentDocData = leerFormulario();
+        renderDocumento();
+      }
+    }
+
+    function sincronizarVistaPestanaBaremos(calc) {
+      const soloBaremo = esModoSoloBaremo();
+      const iniMostrar = soloBaremo ? 0 : calc.iniFinal;
+      const mesMostrar = soloBaremo ? 0 : calc.mesFinal;
+      const totMostrar = soloBaremo ? calc.baremoTotal : calc.totalGeneralInicial;
+
       const bIni = document.getElementById("bTabInicialView");
       const bMes = document.getElementById("bTabMensualView");
       const bBar = document.getElementById("bTabBaremoView");
       const bTot = document.getElementById("bTabTotalGeneralView");
-      if (bIni) bIni.textContent = fmtUSD(calc.iniFinal);
-      if (bMes) bMes.textContent = fmtUSD(calc.mesFinal);
+      if (bIni) bIni.textContent = fmtUSD(iniMostrar);
+      if (bMes) bMes.textContent = fmtUSD(mesMostrar);
       if (bBar) bBar.textContent = fmtUSD(calc.baremoTotal);
-      if (bTot) bTot.textContent = fmtUSD(calc.totalGeneralInicial);
+      if (bTot) bTot.textContent = fmtUSD(totMostrar);
+    }
+
+    function actualizarTotalesPestanaBaremos() {
+      recalcular();
     }
 
     function recalcular() {
@@ -1194,6 +1296,8 @@
       const base = buscarTarifa(trab, plan);
       const baremoTotal = calcularTotalBaremo();
 
+      let resultado;
+
       if (modalidad === "EVENTO") {
         const ev = obtenerCalculoEvento(trab);
         const totalGeneralEvento = ev.totalEvento + baremoTotal;
@@ -1201,7 +1305,7 @@
         document.getElementById("montoMensualView").textContent = fmtUSD(ev.subtotalTrabajadores);
         document.getElementById("montoBaremoView").textContent = fmtUSD(baremoTotal);
         document.getElementById("montoTotalGeneralView").textContent = fmtUSD(totalGeneralEvento);
-        return {
+        resultado = {
           trab,
           plan,
           modalidad,
@@ -1214,32 +1318,35 @@
           baremoTotal,
           totalGeneralInicial: totalGeneralEvento
         };
+      } else {
+        const ajIni = parseNum(document.getElementById("ajusteInicial")?.value);
+        const ajMes = parseNum(document.getElementById("ajusteMensual")?.value);
+
+        const iniFinal = ajIni > 0 ? ajIni : base.inicial;
+        const mesFinal = ajMes > 0 ? ajMes : base.mensual;
+        const totalGeneralInicial = iniFinal + baremoTotal;
+
+        document.getElementById("montoInicialView").textContent = fmtUSD(iniFinal);
+        document.getElementById("montoMensualView").textContent = fmtUSD(mesFinal);
+        document.getElementById("montoBaremoView").textContent = fmtUSD(baremoTotal);
+        document.getElementById("montoTotalGeneralView").textContent = fmtUSD(totalGeneralInicial);
+        resultado = {
+          trab,
+          plan,
+          modalidad: "MENSUAL",
+          nombreEvento: "",
+          cantEventos: 0,
+          tarifaEvento: 0,
+          adicionalTrab: 0,
+          iniFinal,
+          mesFinal,
+          baremoTotal,
+          totalGeneralInicial
+        };
       }
 
-      const ajIni = parseNum(document.getElementById("ajusteInicial")?.value);
-      const ajMes = parseNum(document.getElementById("ajusteMensual")?.value);
-
-      const iniFinal = ajIni > 0 ? ajIni : base.inicial;
-      const mesFinal = ajMes > 0 ? ajMes : base.mensual;
-      const totalGeneralInicial = iniFinal + baremoTotal;
-
-      document.getElementById("montoInicialView").textContent = fmtUSD(iniFinal);
-      document.getElementById("montoMensualView").textContent = fmtUSD(mesFinal);
-      document.getElementById("montoBaremoView").textContent = fmtUSD(baremoTotal);
-      document.getElementById("montoTotalGeneralView").textContent = fmtUSD(totalGeneralInicial);
-      return {
-        trab,
-        plan,
-        modalidad: "MENSUAL",
-        nombreEvento: "",
-        cantEventos: 0,
-        tarifaEvento: 0,
-        adicionalTrab: 0,
-        iniFinal,
-        mesFinal,
-        baremoTotal,
-        totalGeneralInicial
-      };
+      sincronizarVistaPestanaBaremos(resultado);
+      return resultado;
     }
 
     function stepTrab(delta) {
@@ -1340,20 +1447,27 @@
 
     function leerFormulario() {
       const calc = recalcular();
-      const { trab, plan, iniFinal, mesFinal, baremoTotal, totalGeneralInicial } = calc;
+      const soloBaremo = esModoSoloBaremo();
+      const { trab, plan, baremoTotal } = calc;
+      const iniFinal = soloBaremo ? 0 : calc.iniFinal;
+      const mesFinal = soloBaremo ? 0 : calc.mesFinal;
+      const totalGeneralInicial = soloBaremo ? baremoTotal : calc.totalGeneralInicial;
       const esEvento = calc.modalidad === "EVENTO";
-      const tipoServicio = esEvento
-        ? ("Cotización por Evento" + (calc.nombreEvento ? " — " + calc.nombreEvento : ""))
-        : (plan === "BASICO" ? "SSST Básico Mancomunado" : "SSST Integral Mancomunado Tipo II");
+      const tipoServicio = soloBaremo
+        ? "Servicios Médicos / Baremos"
+        : (esEvento
+            ? ("Cotización por Evento" + (calc.nombreEvento ? " — " + calc.nombreEvento : ""))
+            : (plan === "BASICO" ? "SSST Básico Mancomunado" : "SSST Integral Mancomunado Tipo II"));
       return {
         id: "COT-" + Date.now().toString().slice(-6),
         fecha: document.getElementById("fechaCot").value || new Date().toISOString().slice(0, 10),
         planTarifa: plan,
-        modalidad: calc.modalidad,
-        nombreEvento: calc.nombreEvento || "",
-        cantEventos: calc.cantEventos || 0,
-        tarifaEvento: calc.tarifaEvento || 0,
-        adicionalTrab: calc.adicionalTrab || 0,
+        soloBaremo,
+        modalidad: soloBaremo ? "SOLO_BAREMO" : calc.modalidad,
+        nombreEvento: soloBaremo ? "" : (calc.nombreEvento || ""),
+        cantEventos: soloBaremo ? 0 : (calc.cantEventos || 0),
+        tarifaEvento: soloBaremo ? 0 : (calc.tarifaEvento || 0),
+        adicionalTrab: soloBaremo ? 0 : (calc.adicionalTrab || 0),
         tipoServicio,
         trabajadores: trab,
         inicial: iniFinal,
@@ -1381,9 +1495,11 @@
         ? `\nBaremo / Servicios cargados:\n` + d.baremoItems.map(it => `- ${it.concepto} (x${it.cantidad}): ${fmtUSD(it.subtotal)}`).join("\n") + `\nTotal Baremo: *${fmtUSD(d.baremoTotal)}*`
         : "";
       const notaLinea = d.notaPersonalizada ? `\nNota: ${d.notaPersonalizada}` : "";
-      const montosLinea = d.modalidad === "EVENTO"
-        ? `Eventos: *${d.cantEventos || 1}* x *${fmtUSD(d.tarifaEvento || 0)}* = *${fmtUSD(d.inicial)}*\nAdicional Trabajadores (${d.trabajadores} trab.): *${fmtUSD(d.mensual)}*`
-        : `Inicial por Gestión: *${fmtUSD(d.inicial)}*\nMensualidad por Gestión: *${fmtUSD(d.mensual)}*`;
+      const montosLinea = d.soloBaremo
+        ? `Modalidad: *Solo Baremos (sin SSST)*`
+        : (d.modalidad === "EVENTO"
+            ? `Eventos: *${d.cantEventos || 1}* x *${fmtUSD(d.tarifaEvento || 0)}* = *${fmtUSD(d.inicial)}*\nAdicional Trabajadores (${d.trabajadores} trab.): *${fmtUSD(d.mensual)}*`
+            : `Inicial por Gestión: *${fmtUSD(d.inicial)}*\nMensualidad por Gestión: *${fmtUSD(d.mensual)}*`);
 
       return (
         `*MÉDICO EXPRESS, C.A.* (RIF: J-40843158-0)\n` +
@@ -1488,6 +1604,10 @@
       if (!item) return;
       document.getElementById("trabajadores").value = item.trabajadores || 40;
       document.getElementById("planTarifa").value = item.planTarifa || "INTEGRAL";
+      if (document.getElementById("soloBaremoSwitch")) {
+        document.getElementById("soloBaremoSwitch").checked = Boolean(item.soloBaremo);
+        onSoloBaremoChange();
+      }
       document.getElementById("fechaCot").value = item.fecha || "";
       document.getElementById("empresa").value = item.empresa || "";
       document.getElementById("rif").value = item.rif || "";
@@ -1543,6 +1663,21 @@
       renderDocumento();
     }
 
+    function construirAlcanceSoloBaremo(bItems) {
+      if (!Array.isArray(bItems) || !bItems.length) {
+        return "ALCANCE DE SERVICIOS MÉDICOS Y ATENCIÓN DE BAREMO";
+      }
+      const conceptos = bItems
+        .map(it => String(it.concepto || "").trim())
+        .filter(Boolean);
+      if (!conceptos.length) {
+        return "ALCANCE DE SERVICIOS MÉDICOS Y ATENCIÓN DE BAREMO";
+      }
+      const resumen = conceptos.slice(0, 4).join(" · ");
+      const extra = conceptos.length > 4 ? ` (+${conceptos.length - 4} ítems)` : "";
+      return (resumen + extra).toUpperCase();
+    }
+
     function renderDocumento() {
       const d = currentDocData || leerFormulario();
       const cont = document.getElementById("documentoContenedor");
@@ -1592,6 +1727,78 @@
 
       if (currentDocMode === "propuesta") {
         btnSwitch.textContent = "Convertir a Contrato";
+        if (d.soloBaremo) {
+          const baremoSoloHtml = bItems.length ? `
+            <table class="doc-table">
+              <thead>
+                <tr>
+                  <th>Concepto / Servicio</th>
+                  <th>Cantidad</th>
+                  <th>Unitario</th>
+                  <th>Subtotal</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${bItems.map(it => `
+                  <tr>
+                    <td>${it.concepto}</td>
+                    <td>${it.cantidad}</td>
+                    <td>${fmtUSD(it.unitario)}</td>
+                    <td><b>${fmtUSD(it.subtotal)}</b></td>
+                  </tr>
+                `).join("")}
+                <tr>
+                  <td colspan="3"><b>Total General Propuesta de Servicios Médicos</b></td>
+                  <td><b>${fmtUSD(bTotal)}</b></td>
+                </tr>
+              </tbody>
+            </table>
+          ` : `
+            <table class="doc-table">
+              <thead>
+                <tr>
+                  <th>Total Lista Baremo</th>
+                  <th>Total General</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td><b>${fmtUSD(bTotal)}</b></td>
+                  <td><b>${fmtUSD(bTotal)}</b></td>
+                </tr>
+              </tbody>
+            </table>
+          `;
+
+          cont.innerHTML = `
+            <div class="doc-header">
+              ${logoHtml}
+              <div>
+                <div style="font-size:17px;font-weight:800;color:var(--azul-oscuro);">MÉDICO EXPRESS, C.A. — RIF: J-40843158-0</div>
+                <div style="font-size:12px;color:var(--muted);">Sede: Calle Caura, Torre Colón, Nivel 01, Local 07, Alta Vista, Puerto Ordaz · Ventas: 0424 935 0254</div>
+                <div style="font-size:13px;font-weight:700;color:var(--azul);margin-top:2px;">PROPUESTA DE SERVICIOS MÉDICOS</div>
+              </div>
+            </div>
+
+            <div class="doc-meta-grid">
+              <div><b>Empresa / Cliente:</b> ${d.empresa || "—"}</div>
+              <div><b>RIF:</b> ${d.rif || "—"}</div>
+              <div><b>Representante Legal:</b> ${d.repLegal || "—"} (${d.cedulaRep || "—"})</div>
+              <div><b>Teléfono / Correo:</b> ${d.telefono || "—"} · ${d.correo || "—"}</div>
+              <div><b>Fecha de Emisión:</b> ${d.fecha}</div>
+              <div><b>Modalidad:</b> Propuesta de Servicios Médicos (Baremos)</div>
+            </div>
+
+            <div class="doc-section-h">Detalle de Servicios / Baremos Cotizados</div>
+            ${baremoSoloHtml}
+            ${notaHtml}
+
+            <div class="doc-section-h">Condiciones de la Propuesta</div>
+            <p class="doc-p">
+              Propuesta emitida de forma electrónica correspondiente exclusivamente a los conceptos de baremo indicados, sin incluir servicios de gestión SSST. Sujeta a disponibilidad, programación y condiciones acordadas al momento de la atención.
+            </p>
+          `;
+        } else {
         cont.innerHTML = `
           <div class="doc-header">
             ${logoHtml}
@@ -1655,6 +1862,7 @@
             Cotización emitida de forma electrónica. Los montos de referencia corresponden a la estructura base según los datos suministrados y están sujetos a revisión tras la inspección o auditoría en la entidad laboral. Exámenes paraclínicos especiales adicionales, dotación de EPP, adecuaciones físicas/ingenieriles o traslados fuera de cobertura se cotizan según alcance.
           </p>
         `;
+        }
       } else {
         btnSwitch.textContent = "Ver Propuesta PDF";
         const fInicio = new Date(d.fecha + "T00:00:00");
@@ -1663,6 +1871,152 @@
         const strInicio = isNaN(fInicio) ? d.fecha : fInicio.toLocaleDateString("es-ES", opts);
         const strFin = isNaN(fFin) ? "Un (01) año" : fFin.toLocaleDateString("es-ES", opts);
 
+        const firmasHtml = `
+          <p class="doc-p" style="margin-top:12px;">
+            Se firman dos (02) ejemplares de un mismo tenor y a un solo efecto, en la ciudad de Puerto Ordaz, Municipio Caroní del Estado Bolívar, a los <b>${strInicio}</b>.
+          </p>
+
+          <div class="link-firma-banner no-print" id="bannerFirmaDigital">
+            <b>Firma Digital en Teléfono / Tablet:</b> El representante legal puede firmar directamente en el recuadro táctil abajo (en sitio o abriendo el enlace enviado por WhatsApp) y luego guardar o imprimir/enviar el contrato firmado.
+          </div>
+
+          <div class="firmas-grid">
+            <div>
+              <div class="firma-box-wrap ${d.firmaMedico ? '' : 'sin-firma'}">
+                ${d.firmaMedico
+                  ? `<img src="${d.firmaMedico}" class="firma-preview-img" alt="Firma Médico Express" />
+                     <div class="firma-stamp">Firmado digitalmente · ${d.firmaMedicoFecha || ""}</div>`
+                  : `<canvas id="canvasFirmaMedico" class="firma-canvas" width="340" height="120"></canvas>`
+                }
+                <div class="firma-controls no-print">
+                  ${d.firmaMedico
+                    ? `<button type="button" class="btn btn-danger btn-sm" onclick="borrarFirma('medico')">Borrar Firma</button>`
+                    : `<button type="button" class="btn btn-secondary btn-sm" onclick="limpiarCanvasFirma('canvasFirmaMedico')">Limpiar</button>
+                       <button type="button" class="btn btn-success btn-sm" onclick="guardarFirmaCanvas('medico', 'canvasFirmaMedico')">Confirmar Firma</button>`
+                  }
+                </div>
+              </div>
+              <div class="firma-linea" style="margin-top:8px;">
+                <b>POR MÉDICO EXPRESS, C.A.</b><br/>
+                DENNI SIMON FIGUERA · Presidente<br/>
+                C.I. N° V-9.903.311 · RIF: J-40843158-0
+              </div>
+            </div>
+
+            <div>
+              <div class="firma-box-wrap ${d.firmaCliente ? '' : 'sin-firma'}">
+                ${d.firmaCliente
+                  ? `<img src="${d.firmaCliente}" class="firma-preview-img" alt="Firma Representante Legal" />
+                     <div class="firma-stamp">Firmado digitalmente por ${d.repLegal || "Representante"} · ${d.firmaClienteFecha || ""}</div>`
+                  : `<canvas id="canvasFirmaCliente" class="firma-canvas" width="340" height="120"></canvas>`
+                }
+                <div class="firma-controls no-print">
+                  ${d.firmaCliente
+                    ? `<button type="button" class="btn btn-danger btn-sm" onclick="borrarFirma('cliente')">Borrar Firma</button>`
+                    : `<button type="button" class="btn btn-secondary btn-sm" onclick="limpiarCanvasFirma('canvasFirmaCliente')">Limpiar</button>
+                       <button type="button" class="btn btn-success btn-sm" onclick="guardarFirmaCanvas('cliente', 'canvasFirmaCliente')">Confirmar Firma Cliente</button>`
+                  }
+                </div>
+              </div>
+              <div class="firma-linea" style="margin-top:8px;">
+                <b>${d.empresa || "LA ENTIDAD DE TRABAJO / CLIENTE"}</b><br/>
+                ${d.repLegal || "Representante Legal"}<br/>
+                C.I. N° ${d.cedulaRep || "____________"} · RIF: ${d.rif || "______________"}
+              </div>
+            </div>
+          </div>
+        `;
+
+        if (d.soloBaremo) {
+          const alcanceLinea = construirAlcanceSoloBaremo(bItems);
+          const detalleBaremoContratoHtml = bItems.length
+            ? `
+              <table class="doc-table">
+                <thead>
+                  <tr>
+                    <th>Concepto / Ítem del Baremo</th>
+                    <th>Cantidad</th>
+                    <th>Monto Unitario</th>
+                    <th>Subtotal</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${bItems.map(it => `
+                    <tr>
+                      <td>${it.concepto}</td>
+                      <td>${it.cantidad}</td>
+                      <td>${fmtUSD(it.unitario)}</td>
+                      <td><b>${fmtUSD(it.subtotal)}</b></td>
+                    </tr>
+                  `).join("")}
+                  <tr>
+                    <td colspan="3"><b>Total General del Contrato (Baremo)</b></td>
+                    <td><b>${fmtUSD(bTotal)}</b></td>
+                  </tr>
+                </tbody>
+              </table>
+            `
+            : `
+              <table class="doc-table">
+                <thead>
+                  <tr>
+                    <th>Concepto</th>
+                    <th>Total General</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td>Servicios Médicos / Atención de Baremo Contratados</td>
+                    <td><b>${fmtUSD(bTotal)}</b></td>
+                  </tr>
+                </tbody>
+              </table>
+            `;
+
+          cont.innerHTML = `
+            <div class="doc-header">
+              ${logoHtml}
+              <div>
+                <div style="font-size:17px;font-weight:800;color:var(--azul-oscuro);">MÉDICO EXPRESS, C.A. — RIF: J-40843158-0</div>
+                <div style="font-size:12px;color:var(--muted);">Sede: Calle Caura, Torre Colón, Nivel 01, Local 07, Alta Vista, Puerto Ordaz · Ventas: 0424 935 0254</div>
+                <div style="font-size:13px;font-weight:700;color:var(--azul);margin-top:2px;">Contrato de Prestación de Servicios Médicos / Baremo</div>
+              </div>
+            </div>
+
+            <div style="text-align:center;margin-bottom:14px;">
+              <div style="font-size:16px;font-weight:800;color:var(--azul-oscuro);">CONTRATO DE PRESTACIÓN DE SERVICIOS MÉDICOS Y ATENCIÓN DE BAREMO</div>
+              <div style="font-size:12px;font-weight:700;color:var(--azul);">${alcanceLinea}</div>
+            </div>
+
+            <p class="doc-p">
+              Entre por una parte, <b>MÉDICO EXPRESS, C.A.</b>, sociedad mercantil domiciliada en Puerto Ordaz, Municipio Caroní del Estado Bolívar, inscrita ante el Registro Mercantil Primero de la Circunscripción Judicial del Estado Bolívar bajo el N° 28, Tomo 86-A de 2016, Expediente N° 303-33852, e inscrita en el Registro de Información Fiscal con el RIF N° <b>J-40843158-0</b>, con domicilio fiscal en la Calle Caura, Torre Colón, Local N° 07, Alta Vista, Puerto Ordaz, Estado Bolívar, representada en este acto por su Presidente, el ciudadano <b>DENNI SIMON FIGUERA</b>, venezolano, mayor de edad, titular de la cédula de identidad N° <b>V-9.903.311</b>; y por la otra parte, <b>${d.empresa || "____________________"}</b>, RIF N° <b>${d.rif || "______________"}</b>, con dirección en <b>${d.direccion || "____________________________"}</b>, representada por <b>${d.repLegal || "____________________"}</b>, titular de la cédula de identidad N° <b>${d.cedulaRep || "____________"}</b>, en su carácter de Representante Legal, parte que en lo sucesivo se denominará <b>EL CONTRATANTE</b>; se ha convenido en celebrar el presente Contrato de Prestación de Servicios Médicos y Atención de Baremo, regido por las siguientes cláusulas:
+            </p>
+
+            <div class="doc-section-h">Cláusula Primera: Objeto y Alcance Exclusivo de Baremo.</div>
+            <p class="doc-p">
+              MÉDICO EXPRESS, C.A. prestará a EL CONTRATANTE los servicios médicos, evaluaciones, perfiles laborales, packs o paquetes quirúrgicos/médicos detallados en el baremo contratado, sin que este instrumento implique administración de Servicio de Seguridad y Salud en el Trabajo (SSST) ni afiliación a mancomunidad Tipo II, salvo acuerdo expreso por separado.
+            </p>
+
+            <div class="doc-section-h">Cláusula Segunda: Ítems Contratados y Monto Total General.</div>
+            <p class="doc-p">
+              EL CONTRATANTE contrata los conceptos descritos a continuación bajo las tarifas y cantidades acordadas, ascendiendo el monto total general a <b>${fmtUSD(bTotal)}</b>:
+            </p>
+            ${detalleBaremoContratoHtml}
+            ${notaHtml}
+
+            <div class="doc-section-h">Cláusula Tercera: Programación, Condiciones de Atención y Pagos.</div>
+            <p class="doc-p">
+              La ejecución de los exámenes, perfiles, packs o procedimientos médicos se coordinará previa programación y confirmación de pago según las condiciones pactadas con MÉDICO EXPRESS, C.A. Cualquier estudio, insumo, procedimiento o atención adicional no incluido en los ítems contratados será cotizado y aprobado previamente por las partes.
+            </p>
+
+            <div class="doc-section-h">Cláusula Cuarta: Vigencia y Canales de Comunicación.</div>
+            <p class="doc-p">
+              El presente contrato regirá desde el <b>${strInicio}</b> hasta el <b>${strFin}</b> para la atención de los servicios contratados. Para coordinaciones, confirmaciones y soporte, se establecen los canales oficiales de MÉDICO EXPRESS, C.A.: correo <b>csstmedicoexpress@gmail.com</b> / <b>medicoexpressadmision1@gmail.com</b> y teléfono <b>0424-9350254</b>.
+            </p>
+
+            ${firmasHtml}
+          `;
+        } else {
         cont.innerHTML = `
           <div class="doc-header">
             ${logoHtml}
@@ -1817,60 +2171,9 @@
             El contrato se prorrogará de forma automática y consecutiva por períodos iguales de un (01) año, salvo que cualquiera de las partes notifique por escrito su voluntad de no renovarlo con al menos treinta (30) días continuos de anticipación a la fecha de vencimiento. Asimismo, LA ENTIDAD DE TRABAJO se reserva la facultad de rescindir el contrato de manera unilateral antes de su vencimiento por: a) Incumplimiento grave de las obligaciones legales/técnicas; b) Deficiencia comprobada en la prestación del servicio; c) Incremento desproporcionado no pactado en las tarifas. De igual manera, MÉDICO EXPRESS, C.A. podrá suspender o rescindir el contrato unilateralmente ante el incumplimiento moroso en el pago oportuno de las cuotas acordadas.
           </p>
 
-          <p class="doc-p" style="margin-top:12px;">
-            Se firman dos (02) ejemplares de un mismo tenor y a un solo efecto, en la ciudad de Puerto Ordaz, Municipio Caroní del Estado Bolívar, a los <b>${strInicio}</b>.
-          </p>
-
-          <div class="link-firma-banner no-print" id="bannerFirmaDigital">
-            <b>Firma Digital en Teléfono / Tablet:</b> El representante legal puede firmar directamente en el recuadro táctil abajo (en sitio o abriendo el enlace enviado por WhatsApp) y luego guardar o imprimir/enviar el contrato firmado.
-          </div>
-
-          <div class="firmas-grid">
-            <div>
-              <div class="firma-box-wrap ${d.firmaMedico ? '' : 'sin-firma'}">
-                ${d.firmaMedico
-                  ? `<img src="${d.firmaMedico}" class="firma-preview-img" alt="Firma Médico Express" />
-                     <div class="firma-stamp">Firmado digitalmente · ${d.firmaMedicoFecha || ""}</div>`
-                  : `<canvas id="canvasFirmaMedico" class="firma-canvas" width="340" height="120"></canvas>`
-                }
-                <div class="firma-controls no-print">
-                  ${d.firmaMedico
-                    ? `<button type="button" class="btn btn-danger btn-sm" onclick="borrarFirma('medico')">Borrar Firma</button>`
-                    : `<button type="button" class="btn btn-secondary btn-sm" onclick="limpiarCanvasFirma('canvasFirmaMedico')">Limpiar</button>
-                       <button type="button" class="btn btn-success btn-sm" onclick="guardarFirmaCanvas('medico', 'canvasFirmaMedico')">Confirmar Firma</button>`
-                  }
-                </div>
-              </div>
-              <div class="firma-linea" style="margin-top:8px;">
-                <b>POR MÉDICO EXPRESS, C.A.</b><br/>
-                DENNI SIMON FIGUERA · Presidente<br/>
-                C.I. N° V-9.903.311 · RIF: J-40843158-0
-              </div>
-            </div>
-
-            <div>
-              <div class="firma-box-wrap ${d.firmaCliente ? '' : 'sin-firma'}">
-                ${d.firmaCliente
-                  ? `<img src="${d.firmaCliente}" class="firma-preview-img" alt="Firma Representante Legal" />
-                     <div class="firma-stamp">Firmado digitalmente por ${d.repLegal || "Representante"} · ${d.firmaClienteFecha || ""}</div>`
-                  : `<canvas id="canvasFirmaCliente" class="firma-canvas" width="340" height="120"></canvas>`
-                }
-                <div class="firma-controls no-print">
-                  ${d.firmaCliente
-                    ? `<button type="button" class="btn btn-danger btn-sm" onclick="borrarFirma('cliente')">Borrar Firma</button>`
-                    : `<button type="button" class="btn btn-secondary btn-sm" onclick="limpiarCanvasFirma('canvasFirmaCliente')">Limpiar</button>
-                       <button type="button" class="btn btn-success btn-sm" onclick="guardarFirmaCanvas('cliente', 'canvasFirmaCliente')">Confirmar Firma Cliente</button>`
-                  }
-                </div>
-              </div>
-              <div class="firma-linea" style="margin-top:8px;">
-                <b>${d.empresa || "LA ENTIDAD DE TRABAJO"}</b><br/>
-                ${d.repLegal || "Representante Legal"}<br/>
-                C.I. N° ${d.cedulaRep || "____________"} · RIF: ${d.rif || "______________"}
-              </div>
-            </div>
-          </div>
+          ${firmasHtml}
         `;
+        }
         setTimeout(() => {
           inicializarCanvasFirma("canvasFirmaMedico");
           inicializarCanvasFirma("canvasFirmaCliente");
@@ -2076,6 +2379,7 @@
         id: d.id,
         fecha: d.fecha,
         planTarifa: d.planTarifa,
+        soloBaremo: Boolean(d.soloBaremo),
         modalidad: d.modalidad,
         nombreEvento: d.nombreEvento,
         cantEventos: d.cantEventos,
