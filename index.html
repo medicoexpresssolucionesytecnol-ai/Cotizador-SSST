@@ -973,6 +973,8 @@
         <div class="actions-row" style="margin-top:0;">
           <button type="button" class="btn btn-primary" onclick="window.print()">Imprimir / Guardar PDF</button>
           <button type="button" class="btn btn-success" id="btnSwitchDoc" onclick="toggleDocMode()">Cambiar a Contrato</button>
+          <button type="button" class="btn btn-whatsapp" onclick="enviarContratoFirmaWhatsApp()">Enviar Contrato / Firma (WhatsApp)</button>
+          <button type="button" class="btn btn-secondary" onclick="copiarEnlaceFirma()">Copiar Enlace Contrato</button>
           <button type="button" class="btn btn-whatsapp" onclick="enviarWhatsApp()">Enviar por WhatsApp</button>
           <button type="button" class="btn btn-mail" onclick="enviarCorreo()">Enviar por Correo</button>
           <button type="button" class="btn btn-secondary" onclick="switchTab('cotizar')">Volver a SSST</button>
@@ -3607,6 +3609,13 @@
       showToast("Firma eliminada. Puedes volver a firmar.");
     }
 
+    function normalizarTelefonoWA(raw) {
+      const digits = String(raw || "").replace(/[^0-9]/g, "");
+      if (!digits) return "";
+      if (digits.length === 11 && digits.startsWith("0")) return "58" + digits.slice(1);
+      return digits;
+    }
+
     function generarUrlContratoFirma() {
       const d = currentDocData || leerFormulario();
       const payload = {
@@ -3637,10 +3646,17 @@
         repLegal: d.repLegal || "",
         cedulaRep: d.cedulaRep || "",
         telRep: d.telRep || "",
-        estado: d.estado || "CONTRATO GENERADO"
+        estado: d.estado || "CONTRATO GENERADO",
+        firmaMedico: d.firmaMedico || "",
+        firmaMedicoFecha: d.firmaMedicoFecha || "",
+        firmaCliente: d.firmaCliente || "",
+        firmaClienteFecha: d.firmaClienteFecha || ""
       };
       const jsonStr = JSON.stringify(payload);
-      const b64 = btoa(unescape(encodeURIComponent(jsonStr)));
+      const bytes = new TextEncoder().encode(jsonStr);
+      let bin = "";
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      const b64 = btoa(bin);
       const baseUrl = window.location.href.split("#")[0];
       return baseUrl + "#contrato=" + encodeURIComponent(b64);
     }
@@ -3656,6 +3672,14 @@
         navigator.clipboard.writeText(url).then(() => {
           showToast("Enlace del contrato para firma copiado.");
         }).catch(() => showToast("No se pudo copiar el enlace."));
+      } else {
+        const ta = document.createElement("textarea");
+        ta.value = url;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        showToast("Enlace del contrato para firma copiado.");
       }
     }
 
@@ -3666,33 +3690,38 @@
         return;
       }
       const url = generarUrlContratoFirma();
-      const telRaw = (d.telRep || d.telefono || "").replace(/[^0-9]/g, "");
+      const telRaw = normalizarTelefonoWA(d.telRep || d.telefono || "");
       const waBase = telRaw ? ("https://wa.me/" + telRaw) : "https://wa.me/";
       const texto =
-        `*MÉDICO EXPRESS, C.A.* — Convenio de Servicios SSST
-` +
-        `Estimado/a *${d.repLegal || "Representante Legal"}* (${d.empresa}):
-` +
-        `Por favor abra el siguiente enlace desde su teléfono para revisar y firmar digitalmente el contrato:
-
-` +
+        `*MÉDICO EXPRESS, C.A.* — Convenio de Servicios SSST\n` +
+        `Estimado/a *${d.repLegal || "Representante Legal"}* (${d.empresa}):\n` +
+        `Por favor abra el siguiente enlace desde su teléfono para revisar y firmar digitalmente el contrato:\n\n` +
         url;
       window.open(waBase + "?text=" + encodeURIComponent(texto), "_blank");
     }
 
-    function cargarContratoDesdeHash() {
+    function cargarContratoDesdeHash(forzarVistaContrato = false) {
       const hash = window.location.hash || "";
       if (!hash.startsWith("#contrato=")) return false;
       try {
         const b64 = decodeURIComponent(hash.slice("#contrato=".length));
-        const jsonStr = decodeURIComponent(escape(atob(b64)));
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const jsonStr = new TextDecoder().decode(bytes);
         const data = JSON.parse(jsonStr);
         if (data && data.empresa) {
           currentDocData = data;
           currentDocMode = "contrato";
+          sincronizarDocEnHistorial(data);
+          document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === "documento"));
+          document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+          document.getElementById("panel-documento").classList.add("active");
+          colocarCatalogoBaremoEn("cotizar");
           renderDocumento();
-          switchTab("documento");
-          showToast("Contrato cargado. Desliza hasta el final para firmar con tu dedo.");
+          if (forzarVistaContrato) {
+            showToast("Contrato cargado. Desliza hasta el final para firmar con tu dedo.");
+          }
           return true;
         }
       } catch (e) {
@@ -3705,7 +3734,10 @@
     actualizarOpcionesBaremo();
     setHistorial(getHistorial());
     recalcular();
-    renderDocumento();
+    if (!cargarContratoDesdeHash(true)) {
+      renderDocumento();
+    }
+    window.addEventListener("hashchange", () => cargarContratoDesdeHash(true));
   </script>
 </body>
 </html>
