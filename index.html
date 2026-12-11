@@ -565,6 +565,37 @@
       .firma-box-wrap { border: none; background: transparent; padding: 0; margin-bottom: 2px; }
     }
 
+    .clave-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(9, 39, 82, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+    .clave-overlay.show { display: flex; }
+    .clave-box {
+      background: #fff;
+      border-radius: 12px;
+      padding: 18px;
+      width: 100%;
+      max-width: 340px;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.25);
+    }
+    .clave-box h3 { margin: 0 0 4px; font-size: 16px; color: var(--azul-oscuro); }
+    .clave-box p { margin: 0 0 10px; font-size: 12px; color: var(--muted); }
+    .clave-box input {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid var(--borde);
+      border-radius: 8px;
+      font-size: 15px;
+    }
+    .clave-error { color: var(--rojo); font-size: 12px; min-height: 16px; margin-top: 6px; }
+    .clave-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 10px; }
+
     .toast {
       position: fixed;
       bottom: 16px;
@@ -1101,6 +1132,19 @@
       <div id="documentoContenedor" class="doc-sheet"></div>
     </section>
   </main>
+
+  <div id="modalClave" class="clave-overlay" onclick="if (event.target === this) cerrarModalClave()">
+    <div class="clave-box">
+      <h3>Historial protegido</h3>
+      <p>Ingresa la clave de administrador para ver el historial.</p>
+      <input type="password" id="claveHistorialInput" autocomplete="off" onkeydown="if (event.key === 'Enter') verificarClaveHistorial()" />
+      <div class="clave-error" id="claveHistorialError"></div>
+      <div class="clave-actions">
+        <button type="button" class="btn btn-secondary btn-sm" onclick="cerrarModalClave()">Cancelar</button>
+        <button type="button" class="btn btn-primary btn-sm" onclick="verificarClaveHistorial()">Entrar</button>
+      </div>
+    </div>
+  </div>
 
   <div id="toast" class="toast"></div>
 
@@ -2846,7 +2890,67 @@
       });
     }
 
+    const HIST_SALT = "06930464c95a6ca6c2e4637c00658586";
+    const HIST_HASH = "14c21b6b62a8e485c3dedc511876bee8ace020db3f3d37982cfd39f56a9f7a47";
+    const HIST_ITER = 200000;
+    let historialDesbloqueado = false;
+
+    function hexABytes(hex) {
+      const out = new Uint8Array(hex.length / 2);
+      for (let i = 0; i < out.length; i++) out[i] = parseInt(hex.substr(i * 2, 2), 16);
+      return out;
+    }
+
+    async function hashClaveHistorial(clave) {
+      const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(clave), "PBKDF2", false, ["deriveBits"]);
+      const bits = await crypto.subtle.deriveBits(
+        { name: "PBKDF2", salt: hexABytes(HIST_SALT), iterations: HIST_ITER, hash: "SHA-256" },
+        base,
+        256
+      );
+      return Array.from(new Uint8Array(bits)).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function pedirClaveHistorial() {
+      document.getElementById("claveHistorialInput").value = "";
+      document.getElementById("claveHistorialError").textContent = "";
+      document.getElementById("modalClave").classList.add("show");
+      setTimeout(() => document.getElementById("claveHistorialInput").focus(), 50);
+    }
+
+    function cerrarModalClave() {
+      document.getElementById("modalClave").classList.remove("show");
+    }
+
+    async function verificarClaveHistorial() {
+      const input = document.getElementById("claveHistorialInput");
+      const err = document.getElementById("claveHistorialError");
+      try {
+        if (!(window.crypto && window.crypto.subtle)) {
+          err.textContent = "Este navegador no permite verificar la clave. Abre la página con https.";
+          return;
+        }
+        const h = await hashClaveHistorial(input.value);
+        if (h === HIST_HASH) {
+          historialDesbloqueado = true;
+          input.value = "";
+          cerrarModalClave();
+          switchTab("historial");
+        } else {
+          err.textContent = "Clave incorrecta.";
+          input.value = "";
+          input.focus();
+        }
+      } catch (e) {
+        err.textContent = "No se pudo verificar la clave.";
+      }
+    }
+
     function switchTab(tab) {
+      if (tab === "historial" && !historialDesbloqueado) {
+        pedirClaveHistorial();
+        return;
+      }
       document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
       document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === "panel-" + tab));
       if (tab === "historial") renderHistorial();
@@ -3022,8 +3126,6 @@
       }
     }
 
-    const ADMIN_KEY_STORAGE = "medico_express_admin_key";
-
     // Limpia una cotización que viene de fuera (base de datos o enlace) antes de usarla
     function sanearCotizacion(c) {
       if (!c || typeof c !== "object" || Array.isArray(c)) return null;
@@ -3052,91 +3154,6 @@
         }
       });
       return o;
-    }
-
-    function obtenerClaveAdmin() {
-      let k = "";
-      try { k = localStorage.getItem(ADMIN_KEY_STORAGE) || ""; } catch (e) {}
-      if (!k) {
-        k = (prompt("Clave de administrador para sincronizar el historial con la base de datos:") || "").trim();
-        if (k) { try { localStorage.setItem(ADMIN_KEY_STORAGE, k); } catch (e) {} }
-      }
-      return k;
-    }
-
-    function olvidarClaveAdmin() {
-      try { localStorage.removeItem(ADMIN_KEY_STORAGE); } catch (e) {}
-    }
-
-    async function cargarHistorialDesdeBD() {
-      if ((window.location.hash || "").startsWith("#firma=")) return;
-      try { if (sessionStorage.getItem("me_sync_omitida")) return; } catch (e) {}
-      const clave = obtenerClaveAdmin();
-      if (!clave) {
-        try { sessionStorage.setItem("me_sync_omitida", "1"); } catch (e) {}
-        return;
-      }
-      try {
-        const resp = await fetch(GOOGLE_SCRIPT_URL + "?token=" + encodeURIComponent(clave));
-        const data = await resp.json();
-        if (!data || !data.ok) {
-          const msg = (data && data.error) ? data.error : "error desconocido";
-          if (/clave/i.test(msg)) olvidarClaveAdmin();
-          showToast("No se pudo sincronizar el historial: " + msg);
-          return;
-        }
-        const eliminados = (data.eliminados || []).map(String);
-        const remoto = (data.registros || []).map(sanearCotizacion).filter(Boolean);
-        const idsRemotos = new Set(remoto.map(r => String(r.id)));
-        const local = obtenerHistorial();
-        const mapaLocal = new Map(local.map(x => [String(x.id), x]));
-        const resultado = [];
-
-        remoto.forEach(r => {
-          const l = mapaLocal.get(String(r.id));
-          if (r._parcial && l) {
-            resultado.push(l);
-          } else {
-            delete r._parcial;
-            resultado.push(r);
-          }
-        });
-
-        local.forEach(l => {
-          const id = String(l.id);
-          if (idsRemotos.has(id) || eliminados.indexOf(id) !== -1) return;
-          resultado.push(l);
-          enviarABaseDeDatos(l);
-        });
-
-        guardarHistorial(resultado);
-        if (document.getElementById("panel-historial").classList.contains("active")) renderHistorial();
-      } catch (err) {
-        console.error("Error cargando historial de la base de datos:", err);
-        showToast("No se pudo conectar con la base de datos. Se muestra el historial de este navegador.");
-      }
-    }
-
-    function eliminarEnBaseDeDatos(id) {
-      const clave = obtenerClaveAdmin();
-      if (!clave) {
-        showToast("Eliminada solo en este navegador: falta la clave de administrador.");
-        return;
-      }
-      fetch(GOOGLE_SCRIPT_URL, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ accion: "eliminar", adminToken: clave, id: id })
-      }).then(r => r.json()).then(data => {
-        if (!data || !data.ok) {
-          const msg = (data && data.error) ? data.error : "error desconocido";
-          if (/clave/i.test(msg)) olvidarClaveAdmin();
-          showToast("No se pudo eliminar en la base de datos: " + msg);
-        }
-      }).catch(err => {
-        console.error("Error eliminando en la base de datos:", err);
-        showToast("No se pudo confirmar la eliminación en la base de datos. Revisa tu hoja.");
-      });
     }
 
     function upsertCotizacion(cot) {
@@ -3660,7 +3677,6 @@
     function eliminarHist(id) {
       const nueva = obtenerHistorial().filter(x => x.id !== id);
       guardarHistorial(nueva);
-      eliminarEnBaseDeDatos(id);
       renderHistorial();
       showToast("Cotización eliminada.");
     }
@@ -4231,7 +4247,6 @@
     recalcular();
     document.getElementById("histCount").textContent = obtenerHistorial().length;
     revisarEnlaceFirmaEnURL();
-    cargarHistorialDesdeBD();
   </script>
 </body>
 </html>
