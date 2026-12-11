@@ -1064,7 +1064,7 @@
 
         <div class="actions-row">
           <button type="button" class="btn btn-primary admin-only" onclick="generarDocumentoDesdeSeccion('pack', 'propuesta')">Generar Propuesta Packs (Firma Digital)</button>
-          <button type="button" class="btn btn-success admin-only" onclick="generarDocumentoDesdeSeccion('pack', 'contrato')">Generar Contrato Packs (Firma Digital)</button>
+          <button type="button" class="btn btn-success admin-only" onclick="generarDocumentoDesdeSeccion('pack', 'contrato')">Generar Contrato Packs</button>
           <button type="button" class="btn btn-whatsapp" onclick="enviarContratoFirmaWhatsApp('packs')">Enviar Contrato Packs para Firma (WhatsApp)</button>
           <button type="button" class="btn btn-whatsapp" onclick="enviarWhatsApp('packs')">Resumen WhatsApp</button>
           <button type="button" class="btn btn-mail" onclick="enviarCorreo('packs')">Enviar por Correo</button>
@@ -3551,6 +3551,17 @@
       showToast("Firma digital estampada y guardada en el documento.");
     }
 
+    function renderFirmaFisica(tituloRol, nombreFirmante, cargoFirmante) {
+      return `
+        <div style="height:70px;"></div>
+        <div class="firma-linea">
+          <b>${escHtml(tituloRol)}</b><br/>
+          ${escHtml(nombreFirmante)}<br/>
+          ${escHtml(cargoFirmante)}
+        </div>
+      `;
+    }
+
     function renderBloqueFirma(rol, tituloRol, nombreFirmante, cargoFirmante, firmaData) {
       if (firmaData && firmaData.dataUrl) {
         return `
@@ -3682,7 +3693,7 @@
       const btnSwitch = document.getElementById("btnSwitchDoc");
       btnSwitch.textContent = currentDocMode === "propuesta" ? "Convertir en Contrato Formal" : "Ver Propuesta Económica";
 
-      const tieneFirma = Boolean((d.firmaPrestador && d.firmaPrestador.dataUrl) || (d.firmaCliente && d.firmaCliente.dataUrl));
+      const tieneFirma = currentDocMode === "propuesta" && Boolean((d.firmaPrestador && d.firmaPrestador.dataUrl) || (d.firmaCliente && d.firmaCliente.dataUrl));
       const bannerFirmaHtml = tieneFirma
         ? `<div class="firma-banner-doc">✓ DOCUMENTO FIRMADO DIGITALMENTE POR LAS PARTES</div>`
         : "";
@@ -3812,8 +3823,8 @@
               Para todos los efectos derivados del presente contrato, las partes eligen como domicilio especial y excluyente la ciudad de Puerto Ordaz, Estado Bolívar, a la jurisdicción de cuyos Tribunales declaran someterse. Se hacen dos (2) ejemplares de un mismo tenor y a un solo efecto en Puerto Ordaz, a los ${escHtml(fechaLarga)}.
             </p>
             <div class="firmas-grid">
-              <div>${renderBloqueFirma("prestador", "POR LA PRESTADORA (MÉDICO EXPRESS, C.A.)", "DR. LUIS EDUARDO JIMÉNEZ", "C.I. V-12.501.797 · Director Médico / Presidente", d.firmaPrestador)}</div>
-              <div>${renderBloqueFirma("cliente", "POR LA CONTRATANTE", d.repLegal, `C.I. ${d.cedulaRep} · ${d.empresa}`, d.firmaCliente)}</div>
+              <div>${renderFirmaFisica("POR LA PRESTADORA (MÉDICO EXPRESS, C.A.)", "DR. LUIS EDUARDO JIMÉNEZ", "C.I. V-12.501.797 · Director Médico / Presidente")}</div>
+              <div>${renderFirmaFisica("POR LA CONTRATANTE", d.repLegal, `C.I. ${d.cedulaRep} · ${d.empresa}`)}</div>
             </div>
           `;
         }
@@ -3899,8 +3910,8 @@
               Para todos los efectos del presente contrato, las partes eligen como domicilio especial la ciudad de Puerto Ordaz, Estado Bolívar. Se firman dos (2) ejemplares de un mismo tenor en Puerto Ordaz, a los ${escHtml(fechaLarga)}.
             </p>
             <div class="firmas-grid">
-              <div>${renderBloqueFirma("prestador", "POR LA PRESTADORA (MÉDICO EXPRESS, C.A.)", "DR. LUIS EDUARDO JIMÉNEZ", "C.I. V-12.501.797 · Director Médico / Presidente", d.firmaPrestador)}</div>
-              <div>${renderBloqueFirma("cliente", "POR LA CONTRATANTE", d.repLegal, `C.I. ${d.cedulaRep} · ${d.empresa}`, d.firmaCliente)}</div>
+              <div>${renderFirmaFisica("POR LA PRESTADORA (MÉDICO EXPRESS, C.A.)", "DR. LUIS EDUARDO JIMÉNEZ", "C.I. V-12.501.797 · Director Médico / Presidente")}</div>
+              <div>${renderFirmaFisica("POR LA CONTRATANTE", d.repLegal, `C.I. ${d.cedulaRep} · ${d.empresa}`)}</div>
             </div>
           `;
         }
@@ -4201,8 +4212,8 @@
           </p>
 
           <div class="firmas-grid">
-            <div>${renderBloqueFirma("prestador", "POR MÉDICO EXPRESS, C.A. (PRESIDENTE)", "DENNI SIMON FIGUERA", "C.I. V-9.903.311 · RIF: J-40843158-0", d.firmaPrestador)}</div>
-            <div>${renderBloqueFirma("cliente", "POR LA ENTIDAD DE TRABAJO", d.repLegal, `C.I. ${d.cedulaRep} · Representante Legal · ${d.empresa} · RIF: ${d.rif}`, d.firmaCliente)}</div>
+            <div>${renderFirmaFisica("POR MÉDICO EXPRESS, C.A. (PRESIDENTE)", "DENNI SIMON FIGUERA", "C.I. V-9.903.311 · RIF: J-40843158-0")}</div>
+            <div>${renderFirmaFisica("POR LA ENTIDAD DE TRABAJO", d.repLegal, `C.I. ${d.cedulaRep} · Representante Legal · ${d.empresa} · RIF: ${d.rif}`)}</div>
           </div>
         `;
       }
