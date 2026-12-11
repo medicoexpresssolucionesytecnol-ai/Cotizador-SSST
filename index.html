@@ -3022,6 +3022,123 @@
       }
     }
 
+    const ADMIN_KEY_STORAGE = "medico_express_admin_key";
+
+    // Limpia una cotización que viene de fuera (base de datos o enlace) antes de usarla
+    function sanearCotizacion(c) {
+      if (!c || typeof c !== "object" || Array.isArray(c)) return null;
+      if (!/^[A-Za-z0-9_-]{1,60}$/.test(String(c.id == null ? "" : c.id))) return null;
+      const o = Object.assign({}, c);
+      o.id = String(c.id);
+      ["trabajadores", "cantEventos", "tarifaEvento", "adicionalTrab", "inicial", "mensual", "baremoTotal", "totalGeneral"].forEach(k => {
+        if (k in o) o[k] = Number(o[k]) || 0;
+      });
+      o.baremoItems = (Array.isArray(c.baremoItems) ? c.baremoItems : []).filter(it => it && typeof it === "object").map(it => {
+        const x = Object.assign({}, it);
+        ["cantidad", "unitario", "subtotal", "precio"].forEach(k => { if (k in x) x[k] = Number(x[k]) || 0; });
+        if ("id" in x) x.id = String(x.id).replace(/[^A-Za-z0-9_-]/g, "");
+        if ("concepto" in x) x.concepto = String(x.concepto == null ? "" : x.concepto);
+        return x;
+      });
+      ["fecha", "tipoApartado", "empresa", "rif", "direccion", "indole", "telefono", "correo", "contacto", "repLegal", "cedulaRep", "telRep", "notaPersonalizada", "plan", "modalidad", "nombreEvento", "estado"].forEach(k => {
+        if (k in o) o[k] = String(o[k] == null ? "" : o[k]);
+      });
+      ["firmaPrestador", "firmaCliente"].forEach(k => {
+        const f = c[k];
+        if (f && typeof f === "object" && /^data:image\/png;base64,[A-Za-z0-9+\/=]+$/.test(String(f.dataUrl || ""))) {
+          o[k] = { dataUrl: String(f.dataUrl), fechaHora: String(f.fechaHora || ""), firmante: String(f.firmante || "") };
+        } else {
+          o[k] = null;
+        }
+      });
+      return o;
+    }
+
+    function obtenerClaveAdmin() {
+      let k = "";
+      try { k = localStorage.getItem(ADMIN_KEY_STORAGE) || ""; } catch (e) {}
+      if (!k) {
+        k = (prompt("Clave de administrador para sincronizar el historial con la base de datos:") || "").trim();
+        if (k) { try { localStorage.setItem(ADMIN_KEY_STORAGE, k); } catch (e) {} }
+      }
+      return k;
+    }
+
+    function olvidarClaveAdmin() {
+      try { localStorage.removeItem(ADMIN_KEY_STORAGE); } catch (e) {}
+    }
+
+    async function cargarHistorialDesdeBD() {
+      if ((window.location.hash || "").startsWith("#firma=")) return;
+      try { if (sessionStorage.getItem("me_sync_omitida")) return; } catch (e) {}
+      const clave = obtenerClaveAdmin();
+      if (!clave) {
+        try { sessionStorage.setItem("me_sync_omitida", "1"); } catch (e) {}
+        return;
+      }
+      try {
+        const resp = await fetch(GOOGLE_SCRIPT_URL + "?token=" + encodeURIComponent(clave));
+        const data = await resp.json();
+        if (!data || !data.ok) {
+          const msg = (data && data.error) ? data.error : "error desconocido";
+          if (/clave/i.test(msg)) olvidarClaveAdmin();
+          showToast("No se pudo sincronizar el historial: " + msg);
+          return;
+        }
+        const eliminados = (data.eliminados || []).map(String);
+        const remoto = (data.registros || []).map(sanearCotizacion).filter(Boolean);
+        const idsRemotos = new Set(remoto.map(r => String(r.id)));
+        const local = obtenerHistorial();
+        const mapaLocal = new Map(local.map(x => [String(x.id), x]));
+        const resultado = [];
+
+        remoto.forEach(r => {
+          const l = mapaLocal.get(String(r.id));
+          if (r._parcial && l) {
+            resultado.push(l);
+          } else {
+            delete r._parcial;
+            resultado.push(r);
+          }
+        });
+
+        local.forEach(l => {
+          const id = String(l.id);
+          if (idsRemotos.has(id) || eliminados.indexOf(id) !== -1) return;
+          resultado.push(l);
+          enviarABaseDeDatos(l);
+        });
+
+        guardarHistorial(resultado);
+        if (document.getElementById("panel-historial").classList.contains("active")) renderHistorial();
+      } catch (err) {
+        console.error("Error cargando historial de la base de datos:", err);
+        showToast("No se pudo conectar con la base de datos. Se muestra el historial de este navegador.");
+      }
+    }
+
+    function eliminarEnBaseDeDatos(id) {
+      const clave = obtenerClaveAdmin();
+      if (!clave) {
+        showToast("Eliminada solo en este navegador: falta la clave de administrador.");
+        return;
+      }
+      fetch(GOOGLE_SCRIPT_URL, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ accion: "eliminar", adminToken: clave, id: id })
+      }).then(r => r.json()).then(data => {
+        if (!data || !data.ok) {
+          const msg = (data && data.error) ? data.error : "error desconocido";
+          if (/clave/i.test(msg)) olvidarClaveAdmin();
+          showToast("No se pudo eliminar en la base de datos: " + msg);
+        }
+      }).catch(err => {
+        console.error("Error eliminando en la base de datos:", err);
+        showToast("No se pudo confirmar la eliminación en la base de datos. Revisa tu hoja.");
+      });
+    }
+
     function upsertCotizacion(cot) {
       const lista = obtenerHistorial();
       const idx = lista.findIndex(x => x.id === cot.id);
@@ -3315,8 +3432,10 @@
       const parsed = decodificarPayloadFirma(encoded);
       if (!parsed || !parsed.c) return false;
 
-      currentDocData = parsed.c;
-      currentDocMode = parsed.m || "contrato";
+      const limpio = sanearCotizacion(parsed.c);
+      if (!limpio) return false;
+      currentDocData = limpio;
+      currentDocMode = parsed.m === "propuesta" ? "propuesta" : "contrato";
       upsertCotizacion(currentDocData);
 
       const modoSel = document.getElementById("modoAcceso");
@@ -3530,6 +3649,7 @@
     function eliminarHist(id) {
       const nueva = obtenerHistorial().filter(x => x.id !== id);
       guardarHistorial(nueva);
+      eliminarEnBaseDeDatos(id);
       renderHistorial();
       showToast("Cotización eliminada.");
     }
@@ -4100,6 +4220,7 @@
     recalcular();
     document.getElementById("histCount").textContent = obtenerHistorial().length;
     revisarEnlaceFirmaEnURL();
+    cargarHistorialDesdeBD();
   </script>
 </body>
 </html>
