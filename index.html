@@ -507,6 +507,32 @@
       padding: 10px 0;
     }
 
+    .access-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      display: grid;
+      place-items: center;
+      padding: 16px;
+      background: rgba(15, 23, 42, .58);
+    }
+
+    .access-dialog {
+      width: min(100%, 380px);
+      padding: 22px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #fff;
+      box-shadow: 0 18px 48px rgba(15, 23, 42, .24);
+    }
+
+    .access-dialog h2 { margin-bottom: 8px; color: var(--accent); font-size: 18px; }
+    .access-dialog p { margin-bottom: 14px; color: var(--text-muted); font-size: 13px; }
+    .access-dialog label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; }
+    .access-dialog input { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 7px; }
+    .access-dialog .access-error { min-height: 18px; margin: 8px 0; color: #b91c1c; }
+    .access-actions { display: flex; justify-content: flex-end; gap: 8px; }
+
     @media print {
       body { display: block; background: #fff; }
       .sidebar, .topbar, .no-print { display: none !important; }
@@ -2041,13 +2067,7 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
 
     async function selectSection(section) {
       if (section === "propuestas_guardadas" || section === "contratos_guardados") {
-        try {
-          if (!(await verifySavedSectionPassword())) return;
-        } catch (error) {
-          console.error("No se pudo validar la clave de acceso:", error);
-          window.alert("No se pudo validar la clave en este navegador.");
-          return;
-        }
+        if (!(await verifySavedSectionPassword())) return;
         state.currentDocument = null;
       } else if (state.activeSection === "propuestas_guardadas" || state.activeSection === "contratos_guardados") {
         state.currentDocument = null;
@@ -2113,19 +2133,71 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
       const GOOGLE_SCRIPT_TOKEN = "MEDICO_EXPRESS_SSST_2026";
 
       async function verifySavedSectionPassword() {
-        const enteredPassword = window.prompt("Ingresa la clave para abrir los documentos guardados:");
-        if (enteredPassword === null) return false;
-        if (!window.crypto || !window.crypto.subtle) {
-          throw new Error("Web Crypto no está disponible.");
-        }
-        const input = new TextEncoder().encode(`medicoexpress-saved-documents-v1:${enteredPassword}`);
-        const digest = await window.crypto.subtle.digest("SHA-256", input);
-        const enteredHash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
-        if (enteredHash !== SAVED_SECTIONS_ACCESS_HASH) {
-          window.alert("La clave ingresada es incorrecta.");
-          return false;
-        }
-        return true;
+        return new Promise((resolve) => {
+          const overlay = document.createElement("div");
+          overlay.className = "access-overlay";
+          overlay.innerHTML = `<section class="access-dialog" role="dialog" aria-modal="true" aria-labelledby="savedAccessTitle">
+            <h2 id="savedAccessTitle">Acceso a documentos guardados</h2>
+            <p>Ingresa la clave para abrir esta sección.</p>
+            <form id="savedAccessForm">
+              <label for="savedAccessPassword">Clave</label>
+              <input id="savedAccessPassword" type="password" inputmode="numeric" autocomplete="current-password" required />
+              <p class="access-error" id="savedAccessError" aria-live="polite"></p>
+              <div class="access-actions"><button type="button" class="btn-primary" id="savedAccessCancel">Cancelar</button><button type="submit" class="btn-primary" id="savedAccessSubmit">Entrar</button></div>
+            </form>
+          </section>`;
+          document.body.appendChild(overlay);
+
+          const form = overlay.querySelector("#savedAccessForm");
+          const input = overlay.querySelector("#savedAccessPassword");
+          const errorMessage = overlay.querySelector("#savedAccessError");
+          const submitButton = overlay.querySelector("#savedAccessSubmit");
+          let checking = false;
+          let settled = false;
+          const finish = (allowed) => {
+            if (settled) return;
+            settled = true;
+            window.removeEventListener("keydown", onKeyDown);
+            overlay.remove();
+            resolve(allowed);
+          };
+          const onKeyDown = (event) => {
+            if (event.key === "Escape") finish(false);
+          };
+
+          overlay.querySelector("#savedAccessCancel").addEventListener("click", () => finish(false));
+          overlay.addEventListener("click", (event) => {
+            if (event.target === overlay) finish(false);
+          });
+          window.addEventListener("keydown", onKeyDown);
+          form.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            if (checking) return;
+            checking = true;
+            submitButton.disabled = true;
+            errorMessage.textContent = "";
+            try {
+              if (!window.crypto || !window.crypto.subtle) throw new Error("Web Crypto no está disponible.");
+              const encoded = new TextEncoder().encode(`medicoexpress-saved-documents-v1:${input.value}`);
+              const digest = await window.crypto.subtle.digest("SHA-256", encoded);
+              const enteredHash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+              if (enteredHash === SAVED_SECTIONS_ACCESS_HASH) {
+                finish(true);
+              } else {
+                input.value = "";
+                errorMessage.textContent = "La clave ingresada es incorrecta.";
+                input.focus();
+              }
+            } catch (error) {
+              console.error("No se pudo validar la clave de acceso:", error);
+              errorMessage.textContent = "No se pudo validar la clave en este navegador.";
+            } finally {
+              checking = false;
+              if (!settled) submitButton.disabled = false;
+            }
+          });
+          input.focus();
+        });
       }
 
       function storedText(value, limit = 1000) {
