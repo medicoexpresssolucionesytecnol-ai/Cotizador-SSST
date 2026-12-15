@@ -542,6 +542,17 @@
       .signature-canvas { display: none; }
       .print-signature { display: flex; }
       .document-sheet { margin: 0 !important; }
+      body.printing-document * { visibility: hidden !important; }
+      body.printing-document .document-sheet.print-target,
+      body.printing-document .document-sheet.print-target * { visibility: visible !important; }
+      body.printing-document .document-sheet.print-target {
+        display: block !important;
+        position: absolute !important;
+        top: 0 !important;
+        left: 0 !important;
+        width: 100% !important;
+        margin: 0 !important;
+      }
       .document-header, .document-meta, .document-section, .doc-section-h,
       .signature-grid, .quote-table tr { break-inside: avoid; page-break-inside: avoid; }
       .document-header img { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
@@ -2633,34 +2644,18 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
           throw new Error("No se encontró el documento que se va a imprimir.");
         }
 
-        const printDocument = document.implementation.createHTMLDocument("");
-        printDocument.head.innerHTML = document.head.innerHTML;
-        const title = printDocument.head.querySelector("title");
-        if (title) title.textContent = documentSheet.querySelector(".document-title")?.textContent || "MÉDICO EXPRESS";
-        const base = printDocument.createElement("base");
-        base.href = document.baseURI;
-        printDocument.head.prepend(base);
-        const printableSheet = documentSheet.cloneNode(true);
-        printableSheet.querySelectorAll(".controls-row.no-print").forEach((controls) => controls.remove());
-        printDocument.body.replaceChildren(printableSheet);
+        document.querySelectorAll(".document-sheet.print-target").forEach((sheet) => {
+          sheet.classList.remove("print-target");
+        });
+        documentSheet.classList.add("print-target");
+        document.body.classList.add("printing-document");
 
-        const frame = document.createElement("iframe");
-        frame.setAttribute("aria-hidden", "true");
-        frame.title = "Vista de impresión";
-        frame.style.cssText = "position:fixed;width:210mm;height:297mm;border:0;left:-10000px;top:0;z-index:-1";
-        const removeFrame = () => frame.remove();
-        frame.addEventListener("load", () => {
-          const printWindow = frame.contentWindow;
-          if (!printWindow) {
-            removeFrame();
-            throw new Error("No se pudo preparar la vista de impresión.");
-          }
-          printWindow.addEventListener("afterprint", removeFrame, { once: true });
-          printWindow.focus();
-          printWindow.print();
-        }, { once: true });
-        document.body.appendChild(frame);
-        frame.srcdoc = `<!doctype html>${printDocument.documentElement.outerHTML}`;
+        const cleanup = () => {
+          documentSheet.classList.remove("print-target");
+          document.body.classList.remove("printing-document");
+        };
+        window.addEventListener("afterprint", cleanup, { once: true });
+        window.print();
       }
 
       function renderProposalDocument(doc) {
