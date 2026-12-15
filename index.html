@@ -534,12 +534,26 @@
     .access-actions { display: flex; justify-content: flex-end; gap: 8px; }
 
     @media print {
+      @page { size: A4; margin: 16mm 15mm; }
       body { display: block; background: #fff; }
       .sidebar, .topbar, .no-print { display: none !important; }
       .main-shell, .content-area { display: block; width: 100%; max-width: none; padding: 0; margin: 0; }
       .card, .document-sheet { border: 0; box-shadow: none; padding: 0; }
       .signature-canvas { display: none; }
       .print-signature { display: flex; }
+      body.printing-document * { visibility: hidden !important; }
+      body.printing-document .document-sheet.print-target,
+      body.printing-document .document-sheet.print-target * { visibility: visible !important; }
+      body.printing-document .document-sheet.print-target {
+        position: absolute !important;
+        top: 0 !important;
+        left: 0 !important;
+        width: 100% !important;
+        margin: 0 !important;
+      }
+      .document-header, .document-meta, .document-section, .doc-section-h,
+      .signature-grid, .quote-table tr { break-inside: avoid; page-break-inside: avoid; }
+      .document-header img { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
     }
 
     @media (max-width: 600px) {
@@ -2622,6 +2636,26 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
         return `<div class="document-header"><img src="${ME_LOGO_URL}" alt="Logo Médico Express" onerror="this.style.display='none'" /><div><strong>MÉDICO EXPRESS, C.A.</strong><div>RIF: J-40843158-0 · Seguridad y Salud en el Trabajo</div><div>Puerto Ordaz, Estado Bolívar</div></div></div>`;
       }
 
+      function printDocument(button) {
+        const documentSheet = button.closest(".document-sheet");
+        if (!documentSheet) {
+          throw new Error("No se encontró el documento que se va a imprimir.");
+        }
+
+        document.querySelectorAll(".document-sheet.print-target").forEach((sheet) => {
+          sheet.classList.remove("print-target");
+        });
+        documentSheet.classList.add("print-target");
+        document.body.classList.add("printing-document");
+
+        const cleanup = () => {
+          documentSheet.classList.remove("print-target");
+          document.body.classList.remove("printing-document");
+        };
+        window.addEventListener("afterprint", cleanup, { once: true });
+        window.print();
+      }
+
       function renderProposalDocument(doc) {
         const company = doc.company || {};
         const companyDetails = doc.section === "ssst"
@@ -2640,7 +2674,7 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
           ${companyDetails}
           ${details}${tariffDetails}${doc.section === "ssst" ? "" : `<div class="document-meta"><div><b>Total de la propuesta:</b> ${fmtUSD(doc.total)}</div></div>`}${doc.section === "ssst" && doc.note ? `<p class="document-copy"><b>Condiciones especiales:</b> ${escHtml(doc.note)}</p>` : ""}
           <div class="document-section">Condiciones comerciales</div><p class="document-copy">Validez de quince (15) días continuos. Los montos en USD podrán cancelarse en divisas o en bolívares a la tasa oficial BCV vigente al momento del pago. Esta propuesta comprende únicamente los servicios detallados.</p>
-          <div class="signature-grid single">${signature}</div><div class="controls-row no-print">${doc.section === "ssst" ? `<button class="btn-primary" onclick="prepareContractFromProposal('${escHtml(doc.id)}')">Continuar al contrato SSST</button>` : ""}<button class="btn-primary" onclick="window.print()">Imprimir / Guardar PDF</button></div></div>`;
+          <div class="signature-grid single">${signature}</div><div class="controls-row no-print">${doc.section === "ssst" ? `<button class="btn-primary" onclick="prepareContractFromProposal('${escHtml(doc.id)}')">Continuar al contrato SSST</button>` : ""}<button class="btn-primary" onclick="printDocument(this)">Imprimir / Guardar PDF</button></div></div>`;
       }
 
       function prepareContractFromProposal(proposalId) {
@@ -2967,7 +3001,7 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
           <p class="document-copy">Se firman dos (02) ejemplares de un mismo tenor y a un solo efecto, en Puerto Ordaz, a los ${escHtml(formatLongDate(doc.date))}.</p>
           <div class="signature-grid"><div class="signature-box"><div class="signature-line"><b>POR MÉDICO EXPRESS, C.A.</b><br/>DENNI SIMON FIGUERA · C.I. V-9.903.311<br/>Presidente</div></div>
           <div class="signature-box"><div class="signature-line"><b>POR LA ENTIDAD DE TRABAJO</b><br/>${escHtml(company.legalRep)} · C.I. ${escHtml(company.legalId)}<br/>${escHtml(company.name)} · RIF: ${escHtml(company.rif)}</div></div></div>
-          <div class="controls-row no-print"><button class="btn-primary" onclick="window.print()">Imprimir / Guardar PDF</button></div></div>`;
+          <div class="controls-row no-print"><button class="btn-primary" onclick="printDocument(this)">Imprimir / Guardar PDF</button></div></div>`;
       }
 
       function saveContract() {
