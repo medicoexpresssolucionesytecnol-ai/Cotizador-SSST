@@ -2591,7 +2591,7 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
           <div class="control-group"><label>Precio unitario</label><input readonly value="${fmtUSD(pack ? pack.precio : 0)}" /></div>
           <div class="controls-row" style="align-self:end"><button class="btn-primary" onclick="addPackItem()">Agregar pack</button><button class="btn-primary" onclick="state.packItems = []; renderView()">Vaciar lista</button></div></div>
           ${renderCart(state.packItems, "pack")}<div class="summary-grid"><div class="metric-box"><div class="metric-label">Total de la Propuesta</div><div class="metric-value">${fmtUSD(total)}</div></div></div>
-          <div class="controls-row"><button class="btn-primary" onclick="saveCurrentProposal('PROPUESTA PACK MEDICO')">Guardar / Generar Propuesta Pack Médico</button><button class="btn-primary" onclick="shareProposal('pack','whatsapp')">Resumen WhatsApp</button><button class="btn-primary" onclick="shareProposal('pack','email')">Enviar por correo</button><span class="status-note">${escHtml(state.notice)}</span></div></div>
+          <div class="controls-row"><button class="btn-primary" onclick="saveCurrentProposal('PROPUESTA PACK MEDICO')">Guardar / Generar Propuesta Pack Médico</button><span class="status-note">${escHtml(state.notice)}</span></div></div>
           ${state.currentDocument && state.currentDocument.section === "pack" ? renderProposalDocument(state.currentDocument) : ""}`;
       }
 
