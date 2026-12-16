@@ -2119,7 +2119,9 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
         eventRate: 0, eventWorkerRate: 0, ssstInitialOverride: "", ssstMonthlyOverride: "",
         baremoCategory: "VIG_APS_PRIMARIA", baremoIndex: 0, baremoQty: 1, baremoPrice: 0,
         baremoDescription: "", baremoItems: [], baremoTier: "BRONCE", baremoPriceManual: false,
+        eventualCompany: { name: "", phone: "", email: "" }, eventualDiscountPercent: 0,
         packIndex: 0, packQty: 1, packItems: [],
+        packCompany: { name: "", phone: "", email: "" }, packDiscountPercent: 0,
         currentDocument: null, notice: ""
       });
 
@@ -2153,6 +2155,44 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
       function updateCompany(key, value) {
         state.company[key] = value;
         if (key === "name") state.clientName = value;
+      }
+
+      function renderGeneralCustomerFields(section) {
+        const company = state[`${section}Company`];
+        const discountPercent = state[`${section}DiscountPercent`];
+        return `<div class="card"><div class="card-header"><h2>Datos del cliente y descuento</h2><span class="pill">Cotización ${section === "eventual" ? "eventual" : "pack médico"}</span></div>
+          <div class="form-grid">
+            <div class="control-group"><label for="${section}-company-name">Nombre de la empresa</label><input id="${section}-company-name" type="text" value="${escHtml(company.name)}" placeholder="Razón social / cliente" oninput="updateGeneralCompany('${section}','name',this.value)" /></div>
+            <div class="control-group"><label for="${section}-company-phone">Número de teléfono</label><input id="${section}-company-phone" type="tel" value="${escHtml(company.phone)}" placeholder="0424-0000000" oninput="updateGeneralCompany('${section}','phone',this.value)" /></div>
+            <div class="control-group"><label for="${section}-company-email">Correo electrónico</label><input id="${section}-company-email" type="email" value="${escHtml(company.email)}" placeholder="contacto@empresa.com" oninput="updateGeneralCompany('${section}','email',this.value)" /></div>
+            <div class="control-group"><label for="${section}-discount">Descuento aplicado al total</label><select id="${section}-discount" onchange="setGeneralDiscount('${section}', this.value)"><option value="0" ${discountPercent === 0 ? "selected" : ""}>Sin descuento</option><option value="10" ${discountPercent === 10 ? "selected" : ""}>10%</option><option value="20" ${discountPercent === 20 ? "selected" : ""}>20%</option></select></div>
+          </div></div>`;
+      }
+
+      function updateGeneralCompany(section, key, value) {
+        if (section !== "eventual" && section !== "pack") return;
+        if (!["name", "phone", "email"].includes(key)) return;
+        state[`${section}Company`][key] = value;
+      }
+
+      function setGeneralDiscount(section, value) {
+        if (section !== "eventual" && section !== "pack") return;
+        const discountPercent = Number(value);
+        if (![0, 10, 20].includes(discountPercent)) return;
+        state[`${section}DiscountPercent`] = discountPercent;
+        renderView();
+      }
+
+      function calculateDiscountedTotal(subtotal, discountPercent) {
+        const safeSubtotal = Math.max(0, Number(subtotal) || 0);
+        const safePercent = [0, 10, 20].includes(Number(discountPercent)) ? Number(discountPercent) : 0;
+        const discountAmount = Number((safeSubtotal * safePercent / 100).toFixed(2));
+        return {
+          subtotal: Number(safeSubtotal.toFixed(2)),
+          discountPercent: safePercent,
+          discountAmount,
+          total: Number((safeSubtotal - discountAmount).toFixed(2))
+        };
       }
 
       const SAVED_DOCUMENTS_KEY = "medicoexpress_cotizador_documents_v1";
@@ -2262,6 +2302,12 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
                 !/^[A-Za-z0-9_-]{1,60}$/.test(String(item.id || ""))) return [];
             const signature = String(item.signature || "");
             const safeSignature = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(signature) ? signature : "";
+            const items = Array.isArray(item.items) ? item.items.filter((row) => row && typeof row === "object").map((row) => ({
+              concept: storedText(row.concept), quantity: storedNumber(row.quantity),
+              unitPrice: storedNumber(row.unitPrice), subtotal: storedNumber(row.subtotal)
+            })) : [];
+            const discountPercent = [0, 10, 20].includes(Number(item.discountPercent)) ? Number(item.discountPercent) : 0;
+            const subtotal = storedNumber(item.subtotal) || items.reduce((sum, row) => sum + row.subtotal, 0) || storedNumber(item.total);
             return [{
               id: String(item.id), type: item.type, section: proposalSections[item.type],
               date: storedText(item.date, 32), company: sanitizeStoredCompany(item.company),
@@ -2269,13 +2315,12 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
               modality: item.modality === "EVENTO" ? "EVENTO" : "MENSUAL",
               workers: storedNumber(item.workers), initial: storedNumber(item.initial),
               monthly: storedNumber(item.monthly), total: storedNumber(item.total),
+              subtotal, discountPercent,
+              discountAmount: storedNumber(item.discountAmount) || calculateDiscountedTotal(subtotal, discountPercent).discountAmount,
               eventName: storedText(item.eventName), eventCount: storedNumber(item.eventCount),
               eventRate: storedNumber(item.eventRate), eventWorkerRate: storedNumber(item.eventWorkerRate),
               tariffTier: Object.hasOwn(TARIFAS_EVENTUAL, item.tariffTier) ? item.tariffTier : "",
-              items: Array.isArray(item.items) ? item.items.filter((row) => row && typeof row === "object").map((row) => ({
-                concept: storedText(row.concept), quantity: storedNumber(row.quantity),
-                unitPrice: storedNumber(row.unitPrice), subtotal: storedNumber(row.subtotal)
-              })) : [],
+              items,
               note: storedText(item.note, 4000), signature: safeSignature
             }];
           }) : [];
@@ -2361,6 +2406,9 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
           adicionalTrab: Number(doc.eventWorkerRate ?? doc.adicionalTrab) || 0,
           inicial: Number(doc.initial ?? doc.inicial) || 0,
           mensual: Number(doc.monthly ?? doc.mensual) || 0,
+          subtotalAntesDescuento: doc.section === "eventual" || doc.section === "pack" ? Number(doc.subtotal ?? doc.total) || 0 : undefined,
+          descuentoPorcentaje: doc.section === "eventual" || doc.section === "pack" ? Number(doc.discountPercent) || 0 : undefined,
+          descuentoMonto: doc.section === "eventual" || doc.section === "pack" ? Number(doc.discountAmount) || 0 : undefined,
           baremoItems,
           baremoTotal: tipoApartado === "SSST" ? 0 : total,
           totalGeneral: total,
@@ -2566,7 +2614,8 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
         const categories = Object.keys(BAREMO_CATALOGO);
         const options = BAREMO_CATALOGO[state.baremoCategory] || [];
         const selected = selectedBaremo();
-        const total = state.baremoItems.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
+        const subtotal = state.baremoItems.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
+        const quote = calculateDiscountedTotal(subtotal, state.eventualDiscountPercent);
         return `<div class="card"><div class="card-header"><h2>Propuesta Eventual — Baremos Oficiales</h2><span class="pill">${state.baremoItems.length} servicio(s)</span></div>
           <div class="form-grid"><div class="control-group"><label for="baremoTier">Tarifa de propuesta eventual</label><select id="baremoTier" onchange="setBaremoTier(this.value)">${Object.entries(TARIFAS_EVENTUAL).map(([key, label]) => `<option value="${key}" ${key === state.baremoTier ? "selected" : ""}>${escHtml(label)}</option>`).join("")}</select></div>
           <div class="control-group"><label for="baremoCategory">Categoría del baremo</label><select id="baremoCategory" onchange="setBaremoCategory(this.value)">${categories.map((key) => `<option value="${escHtml(key)}" ${key === state.baremoCategory ? "selected" : ""}>${escHtml(categoryLabel(key))}</option>`).join("")}</select></div>
@@ -2576,7 +2625,7 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
           <div class="empty-note">Bronce, VIP, Contado y Crédito aplican a la lista vigente de diciembre de 2026. Los baremos complementarios fuera de esa lista conservan sus precios registrados.</div></div>
           <div class="form-grid"><div class="control-group"><label for="baremoDescription">Descripción / alcance (editable)</label><input id="baremoDescription" value="${escHtml(state.baremoDescription || (selected && selected.label) || "")}" oninput="state.baremoDescription = this.value" placeholder="Describe el servicio" /></div>
           <div class="controls-row" style="align-self:end"><button class="btn-primary" onclick="addBaremoItem()">Agregar servicio</button><button class="btn-primary" onclick="state.baremoItems = []; renderView()">Vaciar lista</button></div></div>
-          ${renderCart(state.baremoItems, "baremo")}<div class="summary-grid"><div class="metric-box"><div class="metric-label">Total de la Propuesta</div><div class="metric-value">${fmtUSD(total)}</div></div></div>
+          ${renderCart(state.baremoItems, "baremo")}${renderGeneralCustomerFields("eventual")}<div class="summary-grid"><div class="metric-box"><div class="metric-label">Subtotal antes del descuento</div><div class="metric-value">${fmtUSD(quote.subtotal)}</div></div><div class="metric-box"><div class="metric-label">Descuento (${quote.discountPercent}%)</div><div class="metric-value">−${fmtUSD(quote.discountAmount)}</div></div><div class="metric-box"><div class="metric-label">Total final de la propuesta</div><div class="metric-value">${fmtUSD(quote.total)}</div></div></div>
           <div class="controls-row"><button class="btn-primary" onclick="saveCurrentProposal('PROPUESTA EVENTUAL')">Guardar / Generar Propuesta Eventual</button><span class="status-note">${escHtml(state.notice)}</span></div></div>
           ${state.currentDocument && state.currentDocument.section === "eventual" ? renderProposalDocument(state.currentDocument) : ""}`;
       }
@@ -2596,13 +2645,14 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
 
       function renderPack() {
         const pack = PACKS_CATALOGO[state.packIndex] || PACKS_CATALOGO[0];
-        const total = state.packItems.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
+        const subtotal = state.packItems.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
+        const quote = calculateDiscountedTotal(subtotal, state.packDiscountPercent);
         return `<div class="card"><div class="card-header"><h2>Propuesta Pack Médico</h2><span class="pill">Baremo Oficial de Packs</span></div>
           <div class="form-grid"><div class="control-group"><label for="packSelect">Paquete médico</label><select id="packSelect" onchange="state.packIndex = Number(this.value); renderView()">${PACKS_CATALOGO.map((item, index) => `<option value="${index}" ${index === state.packIndex ? "selected" : ""}>${escHtml(item.label)} (${fmtUSD(item.precio)})</option>`).join("")}</select></div>
           <div class="control-group"><label for="packQty">Cantidad de packs</label><input id="packQty" type="number" min="1" value="${state.packQty}" oninput="state.packQty = this.value" /></div>
           <div class="control-group"><label>Precio unitario</label><input readonly value="${fmtUSD(pack ? pack.precio : 0)}" /></div>
           <div class="controls-row" style="align-self:end"><button class="btn-primary" onclick="addPackItem()">Agregar pack</button><button class="btn-primary" onclick="state.packItems = []; renderView()">Vaciar lista</button></div></div>
-          ${renderCart(state.packItems, "pack")}<div class="summary-grid"><div class="metric-box"><div class="metric-label">Total de la Propuesta</div><div class="metric-value">${fmtUSD(total)}</div></div></div>
+          ${renderCart(state.packItems, "pack")}${renderGeneralCustomerFields("pack")}<div class="summary-grid"><div class="metric-box"><div class="metric-label">Subtotal antes del descuento</div><div class="metric-value">${fmtUSD(quote.subtotal)}</div></div><div class="metric-box"><div class="metric-label">Descuento (${quote.discountPercent}%)</div><div class="metric-value">−${fmtUSD(quote.discountAmount)}</div></div><div class="metric-box"><div class="metric-label">Total final de la propuesta</div><div class="metric-value">${fmtUSD(quote.total)}</div></div></div>
           <div class="controls-row"><button class="btn-primary" onclick="saveCurrentProposal('PROPUESTA PACK MEDICO')">Guardar / Generar Propuesta Pack Médico</button><span class="status-note">${escHtml(state.notice)}</span></div></div>
           ${state.currentDocument && state.currentDocument.section === "pack" ? renderProposalDocument(state.currentDocument) : ""}`;
       }
@@ -2629,7 +2679,17 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
             renderView();
             return;
           }
-          doc = { id: `${section === "eventual" ? "ME-BAR" : "ME-PCK"}-${Date.now().toString().slice(-8)}`, type, section, date: new Date().toISOString().slice(0, 10), company: { name: "", rif: "", address: "", activity: "", contact: "", legalRep: "", legalId: "", phone: "", repPhone: "", email: "", note: "" }, items, total: items.reduce((sum, item) => sum + item.subtotal, 0), note: "", signature: "" };
+          const subtotal = items.reduce((sum, item) => sum + item.subtotal, 0);
+          const discountPercent = state[`${section}DiscountPercent`];
+          const quote = calculateDiscountedTotal(subtotal, discountPercent);
+          const customer = state[`${section}Company`];
+          doc = {
+            id: `${section === "eventual" ? "ME-BAR" : "ME-PCK"}-${Date.now().toString().slice(-8)}`,
+            type, section, date: new Date().toISOString().slice(0, 10),
+            company: { name: customer.name.trim(), rif: "", address: "", activity: "", contact: "", legalRep: "", legalId: "", phone: customer.phone.trim(), repPhone: "", email: customer.email.trim(), note: "" },
+            items, subtotal: quote.subtotal, discountPercent: quote.discountPercent,
+            discountAmount: quote.discountAmount, total: quote.total, note: "", signature: ""
+          };
           if (section === "eventual") doc.tariffTier = state.baremoTier;
         }
         if (doc.section === "ssst" && !doc.company.name.trim()) {
@@ -2674,19 +2734,20 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
         const company = doc.company || {};
         const companyDetails = doc.section === "ssst"
           ? `<div class="document-meta"><div><b>Empresa:</b> ${escHtml(company.name)}</div><div><b>RIF:</b> ${escHtml(company.rif || "N/A")}</div><div><b>Representante:</b> ${escHtml(company.legalRep || "N/A")} (${escHtml(company.legalId || "N/A")})</div><div><b>Teléfono / correo:</b> ${escHtml(company.phone || "N/A")} · ${escHtml(company.email || "N/A")}</div><div><b>Dirección:</b> ${escHtml(company.address || "N/A")}</div><div><b>Actividad:</b> ${escHtml(company.activity || "N/A")}</div></div>`
-          : "";
+          : `<div class="document-meta"><div><b>Empresa:</b> ${escHtml(company.name || "N/A")}</div><div><b>Teléfono:</b> ${escHtml(company.phone || "N/A")}</div><div><b>Correo:</b> ${escHtml(company.email || "N/A")}</div></div>`;
         const details = doc.section === "ssst"
           ? `<div class="document-section">Tarifas SSST</div><div class="document-meta"><div><b>Plan:</b> ${doc.plan === "BASICO" ? "Básico" : "Integral"}</div><div><b>Modalidad:</b> ${doc.modality === "EVENTO" ? "Por evento" : "Mensual"}</div><div><b>Trabajadores:</b> ${doc.workers}</div><div><b>Inicial:</b> ${fmtUSD(doc.initial)}</div><div><b>Mensualidad / adicional:</b> ${fmtUSD(doc.monthly)}</div></div>`
           : `<table class="quote-table"><thead><tr><th>Servicio / pack</th><th>Cantidad</th><th>Unitario</th><th>Subtotal</th></tr></thead><tbody>${(doc.items || []).map((item) => `<tr><td>${escHtml(item.concept)}</td><td>${item.quantity}</td><td>${fmtUSD(item.unitPrice)}</td><td>${fmtUSD(item.subtotal)}</td></tr>`).join("")}</tbody></table>`;
         const tariffDetails = doc.section === "eventual" && TARIFAS_EVENTUAL[doc.tariffTier]
           ? `<div class="document-meta"><div><b>Tarifa aplicada:</b> ${escHtml(TARIFAS_EVENTUAL[doc.tariffTier])}</div></div>`
           : "";
+        const generalQuoteTotals = doc.section === "ssst" ? "" : `<div class="document-meta"><div><b>Subtotal antes del descuento:</b> ${fmtUSD(doc.subtotal ?? doc.total)}</div><div><b>Descuento aplicado (${Number(doc.discountPercent) || 0}%):</b> −${fmtUSD(doc.discountAmount)}</div><div><b>Total final:</b> ${fmtUSD(doc.total)}</div></div>`;
         const signature = doc.signature
           ? `<div class="signature-box"><img src="${doc.signature}" alt="Firma de Médico Express" style="max-width:100%;max-height:100px;margin:auto" /></div>`
           : `<div class="signature-box no-print" style="display:block;min-height:0"><b>Firma digital — Médico Express, C.A.</b><canvas id="proposalSignatureCanvas" class="signature-canvas" width="680" height="224"></canvas><div class="controls-row"><button class="btn-primary" onclick="confirmProposalSignature()">Confirmar firma</button><button class="btn-primary" onclick="clearProposalSignature()">Limpiar</button></div></div><div class="signature-box print-signature"><div class="signature-line"><b>POR MÉDICO EXPRESS, C.A.</b><br/>Director Médico / Presidente · RIF: J-40843158-0</div></div>`;
         return `<div class="document-sheet">${renderDocumentHeader()}<h2 class="document-title">${doc.section === "ssst" ? "PROPUESTA TÉCNICA Y ECONÓMICA SSST" : escHtml(doc.type)}</h2><div style="text-align:center;font-size:12px">Cotización N° ${escHtml(doc.id)} · Fecha: ${escHtml(doc.date)}</div>
           ${companyDetails}
-          ${details}${tariffDetails}${doc.section === "ssst" ? "" : `<div class="document-meta"><div><b>Total de la propuesta:</b> ${fmtUSD(doc.total)}</div></div>`}${doc.section === "ssst" && doc.note ? `<p class="document-copy"><b>Condiciones especiales:</b> ${escHtml(doc.note)}</p>` : ""}
+          ${details}${tariffDetails}${generalQuoteTotals}${doc.section === "ssst" && doc.note ? `<p class="document-copy"><b>Condiciones especiales:</b> ${escHtml(doc.note)}</p>` : ""}
           <div class="document-section">Condiciones comerciales</div><p class="document-copy">Validez de quince (15) días continuos. Los montos en USD podrán cancelarse en divisas o en bolívares a la tasa oficial BCV vigente al momento del pago. Esta propuesta comprende únicamente los servicios detallados.</p>
           <div class="signature-grid single">${signature}</div><div class="controls-row no-print">${doc.section === "ssst" && state.activeSection === "ssst" ? `<button class="btn-primary" onclick="prepareContractFromProposal('${escHtml(doc.id)}')">Preparar Contrato SSST</button>` : ""}<button class="btn-primary" onclick="printDocument(this)">Imprimir / Guardar PDF</button>${doc.section === "ssst" && state.activeSection === "ssst" ? `<button class="btn-primary" onclick="shareProposal('ssst','whatsapp')">Enviar cotización por WhatsApp</button><button class="btn-primary" onclick="shareProposal('ssst','email')">Enviar cotización por correo</button>` : ""}</div></div>`;
       }
@@ -2807,6 +2868,11 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
           "",
           "Validez: quince (15) días continuos.",
           "Los montos en USD podrán cancelarse en divisas o en bolívares a la tasa oficial BCV vigente al momento del pago.",
+          "",
+          "Dejamos a su análisis y consideración nuestra propuesta de servicios. Quedamos atentos a cualquier información adicional.",
+          "Denni Figuera",
+          "0424-9347802",
+          "CEO · Médico Express",
           "MÉDICO EXPRESS, C.A. · Puerto Ordaz, Estado Bolívar."
         );
         return lines.join("\n");
