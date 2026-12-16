@@ -2443,7 +2443,7 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
             <div class="metric-box"><div class="metric-label">Trabajadores evaluados</div><div class="metric-value" id="ssstWorkersValue">${calc.workers} trab.</div></div>
             <div class="metric-box"><div class="metric-label">Total inicial SSST</div><div class="metric-value" id="ssstTotalValue">${fmtUSD(calc.total)}</div><div class="metric-sub">Plan ${calc.plan === "BASICO" ? "Básico" : "Integral"}</div></div></div>
           <div class="items-list"><div class="item-row"><span>Gestión de Seguridad y Salud en el Trabajo</span><span class="item-price">Incluido</span></div><div class="item-row"><span>Vigilancia, seguimiento y asesoría preventiva</span><span class="item-price">Según modalidad</span></div></div>
-          <div class="controls-row" style="margin-top:14px"><button class="btn-primary" onclick="saveCurrentProposal('PROPUESTA SSST')">Guardar / Generar Propuesta SSST</button><button class="btn-primary" onclick="selectSection('contrato')">Preparar Contrato SSST</button><button class="btn-primary" onclick="shareProposal('ssst','whatsapp')">Resumen WhatsApp</button><button class="btn-primary" onclick="shareProposal('ssst','email')">Enviar por correo</button><span class="status-note">${escHtml(state.notice)}</span></div></div>
+          <div class="controls-row" style="margin-top:14px"><button class="btn-primary" onclick="saveCurrentProposal('PROPUESTA SSST')">Guardar / Generar Propuesta SSST</button><button class="btn-primary" onclick="selectSection('contrato')">Preparar Contrato SSST</button><button class="btn-primary" onclick="shareProposal('ssst','whatsapp')">Enviar cotización por WhatsApp</button><button class="btn-primary" onclick="shareProposal('ssst','email')">Enviar cotización por correo</button><span class="status-note">${escHtml(state.notice)}</span></div></div>
           ${renderCompanyFields()}${state.currentDocument && state.currentDocument.section === "ssst" ? renderProposalDocument(state.currentDocument) : ""}`;
       }
 
@@ -2757,61 +2757,86 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
       }
 
       function buildShareSummary(section) {
+        if (section !== "ssst") return "";
         const company = state.company || {};
-        const names = { ssst: "SSST", eventual: "eventual", pack: "pack médico" };
+        const calc = calculateSsst();
         const lines = [
-          "*MÉDICO EXPRESS, C.A.*",
-          `Propuesta ${names[section] || "de servicios"}`,
-          ...(section === "ssst" ? [`Empresa: ${company.name || "No indicada"}`, `RIF: ${company.rif || "No indicado"}`] : []),
-          `Fecha: ${new Date().toLocaleDateString("es-VE")}`
+          "MÉDICO EXPRESS, C.A.",
+          "PROPUESTA TÉCNICA Y ECONÓMICA SSST",
+          `Fecha: ${new Date().toLocaleDateString("es-VE")}`,
+          "",
+          `Empresa: ${company.name || "No indicada"}`,
+          `RIF: ${company.rif || "No indicado"}`,
+          `Representante: ${company.legalRep || "No indicado"}`,
+          `Trabajadores: ${calc.workers}`,
+          `Plan: ${calc.plan === "BASICO" ? "Básico" : "Integral"}`
         ];
 
-        if (section === "ssst") {
-          const calc = calculateSsst();
-          lines.push(`Trabajadores: ${calc.workers}`, `Plan: ${calc.plan === "BASICO" ? "Básico" : "Integral"}`);
-          if (calc.modality === "EVENTO") {
-            lines.push(`Modalidad: Evento (${calc.eventName || "Jornada / operativo"})`);
-            lines.push(`Eventos: ${calc.eventCount} × ${fmtUSD(calc.eventRate)} = ${fmtUSD(calc.eventCount * calc.eventRate)}`);
-            if (calc.monthly > 0) lines.push(`Adicional por trabajadores: ${fmtUSD(calc.monthly)}`);
-            lines.push(`Total: ${fmtUSD(calc.total)}`);
-          } else {
-            lines.push(`Inversión inicial: ${fmtUSD(calc.initial)}`, `Mensualidad: ${fmtUSD(calc.monthly)}`);
-          }
+        if (calc.modality === "EVENTO") {
+          lines.push(
+            `Modalidad: Evento / jornada (${calc.eventName || "Jornada médica ocupacional"})`,
+            `Cantidad de eventos: ${calc.eventCount}`,
+            `Tarifa por evento: ${fmtUSD(calc.eventRate)}`,
+            `Subtotal de eventos: ${fmtUSD(calc.initial)}`,
+            `Adicional por trabajadores: ${fmtUSD(calc.monthly)}`,
+            `Total de la cotización: ${fmtUSD(calc.total)}`
+          );
         } else {
-          const items = section === "eventual" ? state.baremoItems : state.packItems;
-          if (!items.length) return "";
-          if (section === "eventual") lines.push(`Tarifa aplicada: ${TARIFAS_EVENTUAL[state.baremoTier]}`);
-          lines.push("Detalle:");
-          items.forEach((item) => {
-            lines.push(`- ${item.concept} × ${item.quantity}: ${fmtUSD(item.quantity * item.unitPrice)}`);
-          });
-          lines.push(`Total: ${fmtUSD(items.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0))}`);
+          lines.push(
+            "Modalidad: Gestión mensual",
+            `Inversión inicial: ${fmtUSD(calc.initial)}`,
+            `Mensualidad: ${fmtUSD(calc.monthly)}`
+          );
         }
 
-        if (section === "ssst" && company.note) lines.push(`Condiciones especiales: ${company.note}`);
-        lines.push("Sede: Av. Las Américas, Torre Loreto, Piso 1, Puerto Ordaz.");
+        if (company.note) lines.push(`Condiciones especiales: ${company.note}`);
+        lines.push(
+          "",
+          "Validez: quince (15) días continuos.",
+          "Los montos en USD podrán cancelarse en divisas o en bolívares a la tasa oficial BCV vigente al momento del pago.",
+          "MÉDICO EXPRESS, C.A. · Puerto Ordaz, Estado Bolívar."
+        );
         return lines.join("\n");
       }
 
       function shareProposal(section, method) {
+        if (section !== "ssst" || state.activeSection !== "ssst") {
+          state.notice = "El envío de cotizaciones por WhatsApp y correo está disponible únicamente para servicios SSST.";
+          renderView();
+          return;
+        }
+        const email = String(state.company.email || "").trim();
+        const whatsapp = String(state.company.phone || state.company.repPhone || "").replace(/\D/g, "");
+        if (method === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          state.notice = "Ingresa un correo electrónico válido en los datos de la empresa para enviar la cotización SSST.";
+          renderView();
+          return;
+        }
+        if (method === "whatsapp" && whatsapp.length < 10) {
+          state.notice = "Ingresa un número de WhatsApp válido en los datos de la empresa para enviar la cotización SSST.";
+          renderView();
+          return;
+        }
         const text = buildShareSummary(section);
         if (!text) {
-          state.notice = "Agrega al menos un servicio antes de compartir la propuesta.";
+          state.notice = "No se pudo preparar la cotización SSST.";
           renderView();
           return;
         }
         if (method === "whatsapp") {
-          let phone = String(state.company.phone || state.company.repPhone || "").replace(/\D/g, "");
+          let phone = whatsapp;
           if (phone.startsWith("0")) phone = `58${phone.slice(1)}`;
-          const url = phone
-            ? `https://wa.me/${phone}?text=${encodeURIComponent(text)}`
-            : `https://wa.me/?text=${encodeURIComponent(text)}`;
-          window.open(url, "_blank");
+          const url = `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+          const openedWindow = window.open(url, "_blank");
+          if (!openedWindow) {
+            state.notice = "El navegador bloqueó la ventana de WhatsApp. Permite ventanas emergentes e inténtalo de nuevo.";
+            renderView();
+          }
           return;
         }
         if (method === "email") {
-          const subject = `Cotización Médico Express - ${state.company.name || "Empresa"}`;
-          window.location.href = `mailto:${encodeURIComponent(state.company.email || "")}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
+          const subject = `Propuesta SSST - ${state.company.name || "Empresa"}`;
+          window.location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
         }
       }
 
