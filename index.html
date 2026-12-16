@@ -2745,11 +2745,16 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
         const signature = doc.signature
           ? `<div class="signature-box"><img src="${doc.signature}" alt="Firma de Médico Express" style="max-width:100%;max-height:100px;margin:auto" /></div>`
           : `<div class="signature-box no-print" style="display:block;min-height:0"><b>Firma digital — Médico Express, C.A.</b><canvas id="proposalSignatureCanvas" class="signature-canvas" width="680" height="224"></canvas><div class="controls-row"><button class="btn-primary" onclick="confirmProposalSignature()">Confirmar firma</button><button class="btn-primary" onclick="clearProposalSignature()">Limpiar</button></div></div><div class="signature-box print-signature"><div class="signature-line"><b>POR MÉDICO EXPRESS, C.A.</b><br/>Director Médico / Presidente · RIF: J-40843158-0</div></div>`;
+        const shareButtons = doc.section === "ssst" && state.activeSection === "ssst"
+          ? `<button class="btn-primary" onclick="shareProposal('ssst','whatsapp')">Enviar cotización por WhatsApp</button><button class="btn-primary" onclick="shareProposal('ssst','email')">Enviar cotización por correo</button>`
+          : (doc.section === "eventual" || doc.section === "pack") && state.activeSection === doc.section
+            ? `<button class="btn-primary" onclick="shareProposal('${doc.section}','whatsapp')">Enviar cotización por WhatsApp</button><button class="btn-primary" onclick="shareProposal('${doc.section}','email')">Enviar cotización por correo</button>`
+            : "";
         return `<div class="document-sheet">${renderDocumentHeader()}<h2 class="document-title">${doc.section === "ssst" ? "PROPUESTA TÉCNICA Y ECONÓMICA SSST" : escHtml(doc.type)}</h2><div style="text-align:center;font-size:12px">Cotización N° ${escHtml(doc.id)} · Fecha: ${escHtml(doc.date)}</div>
           ${companyDetails}
           ${details}${tariffDetails}${generalQuoteTotals}${doc.section === "ssst" && doc.note ? `<p class="document-copy"><b>Condiciones especiales:</b> ${escHtml(doc.note)}</p>` : ""}
           <div class="document-section">Condiciones comerciales</div><p class="document-copy">Validez de quince (15) días continuos. Los montos en USD podrán cancelarse en divisas o en bolívares a la tasa oficial BCV vigente al momento del pago. Esta propuesta comprende únicamente los servicios detallados.</p>
-          <div class="signature-grid single">${signature}</div><div class="controls-row no-print">${doc.section === "ssst" && state.activeSection === "ssst" ? `<button class="btn-primary" onclick="prepareContractFromProposal('${escHtml(doc.id)}')">Preparar Contrato SSST</button>` : ""}<button class="btn-primary" onclick="printDocument(this)">Imprimir / Guardar PDF</button>${doc.section === "ssst" && state.activeSection === "ssst" ? `<button class="btn-primary" onclick="shareProposal('ssst','whatsapp')">Enviar cotización por WhatsApp</button><button class="btn-primary" onclick="shareProposal('ssst','email')">Enviar cotización por correo</button>` : ""}</div></div>`;
+          <div class="signature-grid single">${signature}</div><div class="controls-row no-print">${doc.section === "ssst" && state.activeSection === "ssst" ? `<button class="btn-primary" onclick="prepareContractFromProposal('${escHtml(doc.id)}')">Preparar Contrato SSST</button>` : ""}<button class="btn-primary" onclick="printDocument(this)">Imprimir / Guardar PDF</button>${shareButtons}</div></div>`;
       }
 
       function prepareContractFromProposal(proposalId) {
@@ -2845,7 +2850,6 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
           `Trabajadores: ${calc.workers}`,
           `Plan: ${calc.plan === "BASICO" ? "Básico" : "Integral"}`
         ];
-
         if (calc.modality === "EVENTO") {
           lines.push(
             `Modalidad: Evento / jornada (${calc.eventName || "Jornada médica ocupacional"})`,
@@ -2862,43 +2866,85 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
             `Mensualidad: ${fmtUSD(calc.monthly)}`
           );
         }
-
         if (company.note) lines.push(`Condiciones especiales: ${company.note}`);
         lines.push(
           "",
           "Validez: quince (15) días continuos.",
           "Los montos en USD podrán cancelarse en divisas o en bolívares a la tasa oficial BCV vigente al momento del pago.",
           "",
-          "Dejamos a su análisis y consideración nuestra propuesta de servicios. Quedamos atentos a cualquier información adicional.",
-          "Denni Figuera",
-          "0424-9347802",
-          "CEO · Médico Express",
-          "MÉDICO EXPRESS, C.A. · Puerto Ordaz, Estado Bolívar."
+          buildProposalShareMessage()
         );
         return lines.join("\n");
       }
 
+      function buildGeneralShareSummary(doc) {
+        if (!doc || (doc.section !== "eventual" && doc.section !== "pack")) return "";
+        const company = doc.company || {};
+        const lines = [
+          "MÉDICO EXPRESS, C.A.",
+          doc.type,
+          `Cotización N° ${doc.id}`,
+          `Fecha: ${doc.date}`,
+          "",
+          `Empresa: ${company.name || "No indicada"}`,
+          "",
+          "Detalle de la propuesta:"
+        ];
+        (doc.items || []).forEach((item) => {
+          lines.push(`- ${item.concept} — ${item.quantity} x ${fmtUSD(item.unitPrice)} = ${fmtUSD(item.subtotal)}`);
+        });
+        lines.push(
+          "",
+          `Subtotal antes del descuento: ${fmtUSD(doc.subtotal ?? doc.total)}`,
+          `Descuento aplicado (${Number(doc.discountPercent) || 0}%): −${fmtUSD(doc.discountAmount)}`,
+          `Total final: ${fmtUSD(doc.total)}`,
+          "",
+          "Validez: quince (15) días continuos.",
+          "Los montos en USD podrán cancelarse en divisas o en bolívares a la tasa oficial BCV vigente al momento del pago.",
+          "",
+          buildProposalShareMessage()
+        );
+        return lines.join("\n");
+      }
+
+      function buildProposalShareMessage() {
+        return [
+          "Dejamos para su análisis y consideración nuestra propuesta de servicios, quedamos atentos para cualquier información adicional.",
+          "",
+          "Denni Figuera",
+          "0424-9347802",
+          "CEO Medixoexpress"
+        ].join("\n");
+      }
+
       function shareProposal(section, method) {
-        if (section !== "ssst" || state.activeSection !== "ssst") {
-          state.notice = "El envío de cotizaciones por WhatsApp y correo está disponible únicamente para servicios SSST.";
+        const isSsst = section === "ssst" && state.activeSection === "ssst";
+        const isGeneral = (section === "eventual" || section === "pack") &&
+          state.activeSection === section &&
+          state.currentDocument &&
+          state.currentDocument.section === section;
+        if (!isSsst && !isGeneral) {
+          state.notice = "Genera primero la propuesta correspondiente para poder compartirla.";
           renderView();
           return;
         }
-        const email = String(state.company.email || "").trim();
-        const whatsapp = String(state.company.phone || state.company.repPhone || "").replace(/\D/g, "");
+        const doc = isGeneral ? state.currentDocument : null;
+        const company = isGeneral ? (doc.company || {}) : (state.company || {});
+        const email = String(company.email || "").trim();
+        const whatsapp = String(company.phone || company.repPhone || "").replace(/\D/g, "");
         if (method === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-          state.notice = "Ingresa un correo electrónico válido en los datos de la empresa para enviar la cotización SSST.";
+          state.notice = "Ingresa un correo electrónico válido en los datos del cliente para enviar la cotización.";
           renderView();
           return;
         }
         if (method === "whatsapp" && whatsapp.length < 10) {
-          state.notice = "Ingresa un número de WhatsApp válido en los datos de la empresa para enviar la cotización SSST.";
+          state.notice = "Ingresa un número de WhatsApp válido en los datos del cliente para enviar la cotización.";
           renderView();
           return;
         }
-        const text = buildShareSummary(section);
+        const text = isGeneral ? buildGeneralShareSummary(doc) : buildShareSummary(section);
         if (!text) {
-          state.notice = "No se pudo preparar la cotización SSST.";
+          state.notice = "No se pudo preparar el mensaje de la cotización.";
           renderView();
           return;
         }
@@ -2914,7 +2960,7 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
           return;
         }
         if (method === "email") {
-          const subject = `Propuesta SSST - ${state.company.name || "Empresa"}`;
+          const subject = `${doc ? doc.type : "Propuesta SSST"} - ${company.name || "Empresa"}`;
           window.location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
         }
       }
