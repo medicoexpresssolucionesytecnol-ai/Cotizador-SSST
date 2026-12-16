@@ -3151,7 +3151,7 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
 
       function renderSavedProposals() {
         const rows = state.savedProposals.map((item) => `<div class="item-row"><div><strong>${escHtml(item.id)}</strong> · ${escHtml(item.type)}<br/>${escHtml((item.company && item.company.name) || "Cliente")}</div>
-          <div class="item-price">${fmtUSD(item.total)}<br/><button class="btn-primary" onclick="openSavedProposal('${escHtml(item.id)}')">Ver propuesta</button><button class="btn-primary" onclick="deleteSavedProposal('${escHtml(item.id)}')">Eliminar</button></div></div>`).join("");
+          <div class="item-price">${fmtUSD(item.total)}<br/><button class="btn-primary" onclick="openSavedProposal('${escHtml(item.id)}')">Ver propuesta</button>${item.section === "ssst" ? `<button class="btn-primary" onclick="prepareContractFromProposal('${escHtml(item.id)}')">Convertir a contrato</button>` : ""}<button class="btn-primary" onclick="deleteSavedProposal('${escHtml(item.id)}')">Eliminar</button></div></div>`).join("");
         return `<div class="card"><div class="card-header"><h2>Propuestas Guardadas</h2><span class="pill">${state.savedProposals.length} registro(s)</span></div>${state.notice ? `<div class="status-note">${escHtml(state.notice)}</div>` : ""}${rows || '<div class="empty-note">Aún no hay propuestas guardadas.</div>'}</div>
           ${state.currentDocument && String(state.currentDocument.type).startsWith("PROPUESTA") ? renderProposalDocument(state.currentDocument) : ""}`;
       }
