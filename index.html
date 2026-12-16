@@ -608,7 +608,6 @@
       <button class="nav-btn active" data-section="ssst" onclick="selectSection('ssst')">PROPUESTA SSST</button>
       <button class="nav-btn" data-section="eventual" onclick="selectSection('eventual')">PROPUESTA EVENTUAL</button>
       <button class="nav-btn" data-section="pack" onclick="selectSection('pack')">PROPUESTA PACK MEDICO</button>
-      <button class="nav-btn" data-section="contrato" onclick="selectSection('contrato')">CONTRATO</button>
       <button class="nav-btn" data-section="propuestas_guardadas" onclick="selectSection('propuestas_guardadas')">PROPUESTAS GUARDADAS</button>
       <button class="nav-btn" data-section="contratos_guardados" onclick="selectSection('contratos_guardados')">CONTRATOS GUARDADOS</button>
     </nav>
@@ -2081,7 +2080,19 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
       backdrop.classList.toggle("show", next);
     }
 
+    let allowContractSectionEntry = false;
+
     async function selectSection(section) {
+      if (section === "contrato") {
+        if (!allowContractSectionEntry) {
+          state.notice = "Para preparar un contrato, primero genera una propuesta SSST.";
+          renderView();
+          return;
+        }
+        allowContractSectionEntry = false;
+      } else {
+        allowContractSectionEntry = false;
+      }
       if (section === "propuestas_guardadas" || section === "contratos_guardados") {
         if (!(await verifySavedSectionPassword())) return;
         state.currentDocument = null;
@@ -2700,6 +2711,7 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
         state.ssstMonthlyOverride = proposal.modality === "MENSUAL" ? proposal.monthly : "";
         state.currentDocument = null;
         state.notice = "Propuesta SSST cargada para preparar el contrato.";
+        allowContractSectionEntry = true;
         selectSection("contrato");
       }
 
