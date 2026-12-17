@@ -2571,6 +2571,23 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
           <td><b>${fmtUSD(item.quantity * item.unitPrice)}</b></td><td class="no-print"><button class="btn-primary" onclick="removeCart('${kind}', '${item.id}')">Quitar</button></td></tr>`).join("")}</tbody></table>`;
       }
 
+      function renderCatalogPicker(items, kind) {
+        const isPack = kind === "pack";
+        const cart = isPack ? state.packItems : state.baremoItems;
+        const visibleItems = items || [];
+        return `<div class="catalog-picker" data-catalog-list="${kind}" style="max-height: min(48vh, 360px); overflow-y: auto; overscroll-behavior: contain; border: 1px solid #cbd5e1; border-radius: 10px; margin: 12px 0;">
+          ${visibleItems.map((item, index) => {
+            const label = isPack ? item.label : `${item.grupo ? item.grupo + " — " : ""}${item.label}`;
+            const price = isPack ? Number(item.precio) || 0 : precioBaremo(item);
+            const quantityInCart = cart.filter((entry) => entry.concept === item.label).reduce((sum, entry) => sum + entry.quantity, 0);
+            return `<div style="display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 12px; border-bottom:1px solid #e2e8f0;">
+              <div style="min-width:0; flex:1;"><div>${escHtml(label)}</div><small>${fmtUSD(price)}${quantityInCart ? ` · En propuesta: ${quantityInCart}` : ""}</small></div>
+              <button type="button" class="btn-primary" style="flex:none; min-height:40px;" onclick="${isPack ? `addPackCatalogItem(${index})` : `addBaremoCatalogItem(${index})`}">Agregar</button>
+            </div>`;
+          }).join("")}
+        </div>`;
+      }
+
       function updateCart(kind, id, key, value) {
         const list = kind === "pack" ? state.packItems : state.baremoItems;
         const item = list.find((entry) => entry.id === id);
@@ -2610,6 +2627,17 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
         renderView();
       }
 
+      function addBaremoCatalogItem(index) {
+        const item = (BAREMO_CATALOGO[state.baremoCategory] || [])[index];
+        if (!item) return;
+        state.baremoIndex = index;
+        state.baremoPrice = precioBaremo(item);
+        state.baremoPriceManual = false;
+        state.baremoDescription = item.label;
+        state.baremoQty = 1;
+        addBaremoItem();
+      }
+
       function renderEventual() {
         const categories = Object.keys(BAREMO_CATALOGO);
         const options = BAREMO_CATALOGO[state.baremoCategory] || [];
@@ -2619,10 +2647,11 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
         return `<div class="card"><div class="card-header"><h2>Propuesta Eventual — Baremos Oficiales</h2><span class="pill">${state.baremoItems.length} servicio(s)</span></div>
           <div class="form-grid"><div class="control-group"><label for="baremoTier">Tarifa de propuesta eventual</label><select id="baremoTier" onchange="setBaremoTier(this.value)">${Object.entries(TARIFAS_EVENTUAL).map(([key, label]) => `<option value="${key}" ${key === state.baremoTier ? "selected" : ""}>${escHtml(label)}</option>`).join("")}</select></div>
           <div class="control-group"><label for="baremoCategory">Categoría del baremo</label><select id="baremoCategory" onchange="setBaremoCategory(this.value)">${categories.map((key) => `<option value="${escHtml(key)}" ${key === state.baremoCategory ? "selected" : ""}>${escHtml(categoryLabel(key))}</option>`).join("")}</select></div>
-          <div class="control-group"><label for="baremoSelect">Servicio / perfil / procedimiento</label><select id="baremoSelect" onchange="setBaremoSelection(this.value)">${options.map((item, index) => `<option value="${index}" ${index === Number(state.baremoIndex) ? "selected" : ""}>${escHtml(item.grupo ? item.grupo + " — " : "")}${escHtml(item.label)} (${fmtUSD(precioBaremo(item))})</option>`).join("")}</select></div>
-          <div class="control-group"><label for="baremoQty">Cantidad</label><input id="baremoQty" type="number" min="1" value="${state.baremoQty}" oninput="state.baremoQty = this.value" /></div>
-          <div class="control-group"><label for="baremoPrice">Monto unitario ($)</label><input id="baremoPrice" type="number" min="0" step="0.01" value="${Number(state.baremoPrice ?? precioBaremo(selected) ?? 0).toFixed(2)}" oninput="setBaremoPrice(this.value)" /></div>
+          <div class="control-group"><label for="baremoSelect">Servicio / perfil / procedimiento seleccionado</label><select id="baremoSelect" onchange="setBaremoSelection(this.value)">${options.map((item, index) => `<option value="${index}" ${index === Number(state.baremoIndex) ? "selected" : ""}>${escHtml(item.grupo ? item.grupo + " — " : "")}${escHtml(item.label)} (${fmtUSD(precioBaremo(item))})</option>`).join("")}</select></div>
+          <div class="control-group"><label for="baremoQty">Cantidad para agregar manualmente</label><input id="baremoQty" type="number" min="1" value="${state.baremoQty}" oninput="state.baremoQty = this.value" /></div>
+          <div class="control-group"><label for="baremoPrice">Monto unitario ($) manual</label><input id="baremoPrice" type="number" min="0" step="0.01" value="${Number(state.baremoPrice ?? precioBaremo(selected) ?? 0).toFixed(2)}" oninput="setBaremoPrice(this.value)" /></div>
           <div class="empty-note">Bronce, VIP, Contado y Crédito aplican a la lista vigente de diciembre de 2026. Los baremos complementarios fuera de esa lista conservan sus precios registrados.</div></div>
+          <h3>Lista de servicios disponibles</h3>${renderCatalogPicker(options, "baremo")}
           <div class="form-grid"><div class="control-group"><label for="baremoDescription">Descripción / alcance (editable)</label><input id="baremoDescription" value="${escHtml(state.baremoDescription || (selected && selected.label) || "")}" oninput="state.baremoDescription = this.value" placeholder="Describe el servicio" /></div>
           <div class="controls-row" style="align-self:end"><button class="btn-primary" onclick="addBaremoItem()">Agregar servicio</button><button class="btn-primary" onclick="state.baremoItems = []; renderView()">Vaciar lista</button></div></div>
           ${renderCart(state.baremoItems, "baremo")}${renderGeneralCustomerFields("eventual")}<div class="summary-grid"><div class="metric-box"><div class="metric-label">Subtotal antes del descuento</div><div class="metric-value">${fmtUSD(quote.subtotal)}</div></div><div class="metric-box"><div class="metric-label">Descuento (${quote.discountPercent}%)</div><div class="metric-value">−${fmtUSD(quote.discountAmount)}</div></div><div class="metric-box"><div class="metric-label">Total final de la propuesta</div><div class="metric-value">${fmtUSD(quote.total)}</div></div></div>
@@ -2643,15 +2672,23 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
         renderView();
       }
 
+      function addPackCatalogItem(index) {
+        if (!PACKS_CATALOGO[index]) return;
+        state.packIndex = index;
+        state.packQty = 1;
+        addPackItem();
+      }
+
       function renderPack() {
         const pack = PACKS_CATALOGO[state.packIndex] || PACKS_CATALOGO[0];
         const subtotal = state.packItems.reduce((sum, item) => sum + item.quantity * item.unitPrice, 0);
         const quote = calculateDiscountedTotal(subtotal, state.packDiscountPercent);
         return `<div class="card"><div class="card-header"><h2>Propuesta Pack Médico</h2><span class="pill">Baremo Oficial de Packs</span></div>
-          <div class="form-grid"><div class="control-group"><label for="packSelect">Paquete médico</label><select id="packSelect" onchange="state.packIndex = Number(this.value); renderView()">${PACKS_CATALOGO.map((item, index) => `<option value="${index}" ${index === state.packIndex ? "selected" : ""}>${escHtml(item.label)} (${fmtUSD(item.precio)})</option>`).join("")}</select></div>
-          <div class="control-group"><label for="packQty">Cantidad de packs</label><input id="packQty" type="number" min="1" value="${state.packQty}" oninput="state.packQty = this.value" /></div>
+          <div class="form-grid"><div class="control-group"><label for="packSelect">Paquete médico seleccionado</label><select id="packSelect" onchange="state.packIndex = Number(this.value); renderView()">${PACKS_CATALOGO.map((item, index) => `<option value="${index}" ${index === state.packIndex ? "selected" : ""}>${escHtml(item.label)} (${fmtUSD(item.precio)})</option>`).join("")}</select></div>
+          <div class="control-group"><label for="packQty">Cantidad para agregar manualmente</label><input id="packQty" type="number" min="1" value="${state.packQty}" oninput="state.packQty = this.value" /></div>
           <div class="control-group"><label>Precio unitario</label><input readonly value="${fmtUSD(pack ? pack.precio : 0)}" /></div>
           <div class="controls-row" style="align-self:end"><button class="btn-primary" onclick="addPackItem()">Agregar pack</button><button class="btn-primary" onclick="state.packItems = []; renderView()">Vaciar lista</button></div></div>
+          <h3>Lista de packs disponibles</h3>${renderCatalogPicker(PACKS_CATALOGO, "pack")}
           ${renderCart(state.packItems, "pack")}${renderGeneralCustomerFields("pack")}<div class="summary-grid"><div class="metric-box"><div class="metric-label">Subtotal antes del descuento</div><div class="metric-value">${fmtUSD(quote.subtotal)}</div></div><div class="metric-box"><div class="metric-label">Descuento (${quote.discountPercent}%)</div><div class="metric-value">−${fmtUSD(quote.discountAmount)}</div></div><div class="metric-box"><div class="metric-label">Total final de la propuesta</div><div class="metric-value">${fmtUSD(quote.total)}</div></div></div>
           <div class="controls-row"><button class="btn-primary" onclick="saveCurrentProposal('PROPUESTA PACK MEDICO')">Guardar / Generar Propuesta Pack Médico</button><span class="status-note">${escHtml(state.notice)}</span></div></div>
           ${state.currentDocument && state.currentDocument.section === "pack" ? renderProposalDocument(state.currentDocument) : ""}`;
@@ -3290,8 +3327,17 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
       function renderView() {
         const container = document.getElementById("viewContainer");
         if (!container) return;
+        const pageScroll = window.scrollY;
+        const catalog = container.querySelector("[data-catalog-list]");
+        const catalogKind = catalog && catalog.dataset.catalogList;
+        const catalogScroll = catalog ? catalog.scrollTop : 0;
         const views = { ssst: renderSsst, eventual: renderEventual, pack: renderPack, contrato: renderContractSection, propuestas_guardadas: renderSavedProposals, contratos_guardados: renderSavedContracts };
         container.innerHTML = (views[state.activeSection] || renderSsst)();
+        if (catalogKind) {
+          const updatedCatalog = container.querySelector(`[data-catalog-list="${catalogKind}"]`);
+          if (updatedCatalog) updatedCatalog.scrollTop = catalogScroll;
+        }
+        window.scrollTo(0, pageScroll);
         initializeProposalSignature();
       }
 
