@@ -2140,8 +2140,8 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
       state.savedContracts = [];
       state.company = { name: state.clientName || "", rif: "", address: "", activity: "", contact: "", legalRep: "", legalId: "", phone: "", repPhone: "", email: "", note: "" };
       Object.assign(state, {
-        workers: 25, plan: "INTEGRAL", ssstMode: "MENSUAL", eventName: "", eventCount: 1,
-        eventRate: 0, eventWorkerRate: 0, ssstInitialOverride: "", ssstMonthlyOverride: "",
+        workers: 25, plan: "INTEGRAL", ssstMode: "MENSUAL",
+        ssstInitialOverride: "", ssstMonthlyOverride: "",
         baremoCategory: "VIG_APS_PRIMARIA", baremoIndex: 0, baremoQty: 1, baremoPrice: 0,
         baremoDescription: "", baremoItems: [], baremoTier: "BRONCE", baremoPriceManual: false,
         eventualCompany: { name: "", phone: "", email: "" }, eventualDiscountPercent: 0,
@@ -2337,13 +2337,12 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
               id: String(item.id), type: item.type, section: proposalSections[item.type],
               date: storedText(item.date, 32), company: sanitizeStoredCompany(item.company),
               plan: item.plan === "BASICO" ? "BASICO" : "INTEGRAL",
-              modality: item.modality === "EVENTO" ? "EVENTO" : "MENSUAL",
+              modality: normalizeSsstModality(item.modality),
               workers: storedNumber(item.workers), initial: storedNumber(item.initial),
               monthly: storedNumber(item.monthly), total: storedNumber(item.total),
+              durationMonths: ssstMonthsForModality(normalizeSsstModality(item.modality)),
               subtotal, discountPercent,
               discountAmount: storedNumber(item.discountAmount) || calculateDiscountedTotal(subtotal, discountPercent).discountAmount,
-              eventName: storedText(item.eventName), eventCount: storedNumber(item.eventCount),
-              eventRate: storedNumber(item.eventRate), eventWorkerRate: storedNumber(item.eventWorkerRate),
               tariffTier: Object.hasOwn(TARIFAS_EVENTUAL, item.tariffTier) ? item.tariffTier : "",
               items,
               note: storedText(item.note, 4000), signature: safeSignature
@@ -2360,9 +2359,8 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
               cedulaRep: storedText(item.cedulaRep), telefono: storedText(item.telefono),
               correo: storedText(item.correo), notaPersonalizada: storedText(item.notaPersonalizada, 4000),
               trabajadores: storedNumber(item.trabajadores), plan: item.plan === "BASICO" ? "BASICO" : "INTEGRAL",
-              modalidad: item.modalidad === "EVENTO" ? "EVENTO" : "MENSUAL",
-              nombreEvento: storedText(item.nombreEvento), cantEventos: storedNumber(item.cantEventos),
-              tarifaEvento: storedNumber(item.tarifaEvento), adicionalTrab: storedNumber(item.adicionalTrab),
+              modalidad: normalizeSsstModality(item.modalidad),
+              mesesGestion: ssstMonthsForModality(normalizeSsstModality(item.modalidad)),
               inicial: storedNumber(item.inicial), mensual: storedNumber(item.mensual),
               totalGeneral: storedNumber(item.totalGeneral)
             }];
@@ -2424,11 +2422,8 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
           trabajadores: Number(doc.workers ?? doc.trabajadores) || 0,
           plan: doc.plan || "",
           modalidad: doc.modality || doc.modalidad || tipoApartado,
+          mesesGestion: Number(doc.durationMonths ?? doc.mesesGestion) || 1,
           tarifaAplicada: tipoApartado === "BAREMOS" ? (TARIFAS_EVENTUAL[doc.tariffTier] || "") : "",
-          nombreEvento: doc.eventName || doc.nombreEvento || "",
-          cantEventos: Number(doc.eventCount ?? doc.cantEventos) || 0,
-          tarifaEvento: Number(doc.eventRate ?? doc.tarifaEvento) || 0,
-          adicionalTrab: Number(doc.eventWorkerRate ?? doc.adicionalTrab) || 0,
           inicial: Number(doc.initial ?? doc.inicial) || 0,
           mensual: Number(doc.monthly ?? doc.mensual) || 0,
           subtotalAntesDescuento: doc.section === "eventual" || doc.section === "pack" ? Number(doc.subtotal ?? doc.total) || 0 : undefined,
@@ -2472,22 +2467,33 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
       state.baremoPrice = defaultBaremo ? precioBaremo(defaultBaremo) : 0;
       state.baremoDescription = defaultBaremo ? defaultBaremo.label : "";
 
+      function normalizeSsstModality(modality) {
+        return ["MENSUAL", "TRIMESTRAL", "SEMESTRAL", "ANUAL"].includes(modality) ? modality : "MENSUAL";
+      }
+
+      function ssstMonthsForModality(modality) {
+        return ({ MENSUAL: 1, TRIMESTRAL: 3, SEMESTRAL: 6, ANUAL: 12 })[normalizeSsstModality(modality)];
+      }
+
+      function ssstModalityLabel(modality) {
+        return ({
+          MENSUAL: "Gestión mensual",
+          TRIMESTRAL: "Gestión trimestral",
+          SEMESTRAL: "Gestión semestral",
+          ANUAL: "Gestión anual"
+        })[normalizeSsstModality(modality)];
+      }
+
       function calculateSsst() {
         const workers = Math.max(1, Math.min(250, Number.parseInt(state.workers, 10) || 1));
         const table = state.plan === "BASICO" ? TARIFA_BASICO : TARIFA_INTEGRAL;
         const row = table.find((item) => item[0] === workers) || table[0];
-        if (state.ssstMode === "EVENTO") {
-          const eventCount = Math.max(1, Number.parseInt(state.eventCount, 10) || 1);
-          const eventRate = Math.max(0, Number(state.eventRate) || 0);
-          const eventWorkerRate = Math.max(0, Number(state.eventWorkerRate) || 0);
-          const initial = eventCount * eventRate;
-          const monthly = workers * eventWorkerRate;
-          return { workers, plan: state.plan, modality: "EVENTO", initial, monthly, total: initial + monthly,
-            eventName: state.eventName, eventCount, eventRate, eventWorkerRate };
-        }
+        const modality = normalizeSsstModality(state.ssstMode);
+        const durationMonths = ssstMonthsForModality(modality);
         const initial = Number(state.ssstInitialOverride) > 0 ? Number(state.ssstInitialOverride) : row[1];
         const monthly = Number(state.ssstMonthlyOverride) > 0 ? Number(state.ssstMonthlyOverride) : row[2];
-        return { workers, plan: state.plan, modality: "MENSUAL", initial, monthly, total: initial };
+        return { workers, plan: state.plan, modality, durationMonths, initial, monthly,
+          total: Number((initial + monthly * durationMonths).toFixed(2)) };
       }
 
       function updateSsstPreview() {
@@ -2512,22 +2518,17 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
           <div class="form-grid">
             <div class="control-group"><label for="workersInput">Cantidad de trabajadores</label><input id="workersInput" type="number" min="1" max="250" value="${calc.workers}" oninput="state.workers = this.value; updateSsstPreview()" onchange="state.workers = Math.max(1, Math.min(250, Number.parseInt(this.value, 10) || 1)); renderView()" /></div>
             <div class="control-group"><label for="planSelect">Plan SSST</label><select id="planSelect" onchange="state.plan = this.value; renderView()"><option value="INTEGRAL" ${state.plan === "INTEGRAL" ? "selected" : ""}>Tarifa SSST Integral</option><option value="BASICO" ${state.plan === "BASICO" ? "selected" : ""}>Tarifa SSST Básico</option></select></div>
-            <div class="control-group"><label for="ssstMode">Modalidad</label><select id="ssstMode" onchange="state.ssstMode = this.value; renderView()"><option value="MENSUAL" ${state.ssstMode === "MENSUAL" ? "selected" : ""}>Gestión mensual</option><option value="EVENTO" ${state.ssstMode === "EVENTO" ? "selected" : ""}>Evento / jornada puntual</option></select></div>
+            <div class="control-group"><label for="ssstMode">Modalidad de gestión</label><select id="ssstMode" onchange="state.ssstMode = this.value; renderView()"><option value="MENSUAL" ${calc.modality === "MENSUAL" ? "selected" : ""}>Gestión mensual</option><option value="TRIMESTRAL" ${calc.modality === "TRIMESTRAL" ? "selected" : ""}>Gestión trimestral</option><option value="SEMESTRAL" ${calc.modality === "SEMESTRAL" ? "selected" : ""}>Gestión semestral</option><option value="ANUAL" ${calc.modality === "ANUAL" ? "selected" : ""}>Gestión anual</option></select></div>
           </div>
-          ${state.ssstMode === "EVENTO" ? `<div class="form-grid">
-            <div class="control-group"><label>Nombre o tipo de evento</label><input value="${escHtml(state.eventName)}" placeholder="Jornada médica ocupacional" oninput="state.eventName = this.value" /></div>
-            <div class="control-group"><label>Cantidad de eventos / días</label><input type="number" min="1" value="${calc.eventCount}" oninput="state.eventCount = this.value; updateSsstPreview()" onchange="state.eventCount = Math.max(1, Number.parseInt(this.value, 10) || 1); renderView()" /></div>
-            <div class="control-group"><label>Tarifa por evento ($)</label><input type="number" min="0" step="0.01" value="${calc.eventRate}" oninput="state.eventRate = this.value; updateSsstPreview()" onchange="state.eventRate = Math.max(0, Number(this.value) || 0); renderView()" /></div>
-            <div class="control-group"><label>Adicional por trabajador ($)</label><input type="number" min="0" step="0.01" value="${calc.eventWorkerRate}" oninput="state.eventWorkerRate = this.value; updateSsstPreview()" onchange="state.eventWorkerRate = Math.max(0, Number(this.value) || 0); renderView()" /></div>
-          </div>` : `<div class="form-grid">
+          <div class="form-grid">
             <div class="control-group"><label>Ajuste gerencial — Inicial ($), opcional</label><input type="number" min="0" step="0.01" value="${escHtml(state.ssstInitialOverride)}" oninput="state.ssstInitialOverride = this.value; updateSsstPreview()" onchange="state.ssstInitialOverride = Math.max(0, Number(this.value) || 0); renderView()" /></div>
             <div class="control-group"><label>Ajuste gerencial — Mensualidad ($), opcional</label><input type="number" min="0" step="0.01" value="${escHtml(state.ssstMonthlyOverride)}" oninput="state.ssstMonthlyOverride = this.value; updateSsstPreview()" onchange="state.ssstMonthlyOverride = Math.max(0, Number(this.value) || 0); renderView()" /></div>
-          </div>`}
-          <div class="summary-grid"><div class="metric-box"><div class="metric-label">${calc.modality === "EVENTO" ? "Subtotal eventos" : "Inversión inicial"}</div><div class="metric-value" id="ssstInitialValue">${fmtUSD(calc.initial)}</div></div>
-            <div class="metric-box"><div class="metric-label">${calc.modality === "EVENTO" ? "Adicional trabajadores" : "Mensualidad"}</div><div class="metric-value" id="ssstMonthlyValue">${fmtUSD(calc.monthly)}</div></div>
+          </div>
+          <div class="summary-grid"><div class="metric-box"><div class="metric-label">Inversión inicial</div><div class="metric-value" id="ssstInitialValue">${fmtUSD(calc.initial)}</div></div>
+            <div class="metric-box"><div class="metric-label">Mensualidad</div><div class="metric-value" id="ssstMonthlyValue">${fmtUSD(calc.monthly)}</div></div>
             <div class="metric-box"><div class="metric-label">Trabajadores evaluados</div><div class="metric-value" id="ssstWorkersValue">${calc.workers} trab.</div></div>
-            <div class="metric-box"><div class="metric-label">Total inicial SSST</div><div class="metric-value" id="ssstTotalValue">${fmtUSD(calc.total)}</div><div class="metric-sub">Plan ${calc.plan === "BASICO" ? "Básico" : "Integral"}</div></div></div>
-          <div class="items-list"><div class="item-row"><span>Gestión de Seguridad y Salud en el Trabajo</span><span class="item-price">Incluido</span></div><div class="item-row"><span>Vigilancia, seguimiento y asesoría preventiva</span><span class="item-price">Según modalidad</span></div></div>
+            <div class="metric-box"><div class="metric-label">Total ${calc.durationMonths} ${calc.durationMonths === 1 ? "mes" : "meses"}</div><div class="metric-value" id="ssstTotalValue">${fmtUSD(calc.total)}</div><div class="metric-sub">${ssstModalityLabel(calc.modality)} · Plan ${calc.plan === "BASICO" ? "Básico" : "Integral"}</div></div></div>
+          <div class="items-list"><div class="item-row"><span>Gestión de Seguridad y Salud en el Trabajo</span><span class="item-price">Incluido</span></div><div class="item-row"><span>Vigilancia, seguimiento y asesoría preventiva</span><span class="item-price">${ssstModalityLabel(calc.modality)}</span></div></div>
           <div class="controls-row" style="margin-top:14px"><button class="btn-primary" onclick="saveCurrentProposal('PROPUESTA SSST')">Guardar / Generar Propuesta SSST</button><span class="status-note">${escHtml(state.notice)}</span></div></div>
           ${renderCompanyFields()}${state.currentDocument && state.currentDocument.section === "ssst" ? renderProposalDocument(state.currentDocument) : ""}`;
       }
@@ -2721,9 +2722,10 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
 
       function buildSsstDocument() {
         const calc = calculateSsst();
-        const items = calc.modality === "EVENTO"
-          ? [{ concept: calc.eventName || "Jornada / operativo", quantity: calc.eventCount, unitPrice: calc.eventRate, subtotal: calc.eventCount * calc.eventRate }]
-          : [{ concept: "Inversión inicial por gestión SSST", quantity: 1, unitPrice: calc.initial, subtotal: calc.initial }, { concept: "Honorarios mensuales por gestión SSST", quantity: 1, unitPrice: calc.monthly, subtotal: calc.monthly }];
+        const items = [
+          { concept: "Inversión inicial por gestión SSST", quantity: 1, unitPrice: calc.initial, subtotal: calc.initial },
+          { concept: `Honorarios mensuales por gestión SSST (${calc.durationMonths} ${calc.durationMonths === 1 ? "mes" : "meses"})`, quantity: calc.durationMonths, unitPrice: calc.monthly, subtotal: calc.monthly * calc.durationMonths }
+        ];
         return { id: `ME-SSST-${Date.now().toString().slice(-8)}`, type: "PROPUESTA SSST", section: "ssst", date: new Date().toISOString().slice(0, 10), company: { ...state.company }, ...calc, offerings: getSsstOfferings(calc.plan), items, note: state.company.note || "", signature: "" };
       }
 
@@ -2819,7 +2821,7 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
           ? `<div class="document-meta"><div><b>Empresa:</b> ${escHtml(company.name)}</div><div><b>RIF:</b> ${escHtml(company.rif || "N/A")}</div><div><b>Representante:</b> ${escHtml(company.legalRep || "N/A")} (${escHtml(company.legalId || "N/A")})</div><div><b>Teléfono / correo:</b> ${escHtml(company.phone || "N/A")} · ${escHtml(company.email || "N/A")}</div><div><b>Dirección:</b> ${escHtml(company.address || "N/A")}</div><div><b>Actividad:</b> ${escHtml(company.activity || "N/A")}</div></div>`
           : `<div class="document-meta"><div><b>Empresa:</b> ${escHtml(company.name || "N/A")}</div><div><b>Teléfono:</b> ${escHtml(company.phone || "N/A")}</div><div><b>Correo:</b> ${escHtml(company.email || "N/A")}</div></div>`;
         const details = doc.section === "ssst"
-          ? `<div class="document-section">Tarifas SSST</div><div class="document-meta"><div><b>Plan:</b> ${doc.plan === "BASICO" ? "Básico" : "Integral"}</div><div><b>Modalidad:</b> ${doc.modality === "EVENTO" ? "Por evento" : "Mensual"}</div><div><b>Trabajadores:</b> ${doc.workers}</div><div><b>Inicial:</b> ${fmtUSD(doc.initial)}</div><div><b>Mensualidad / adicional:</b> ${fmtUSD(doc.monthly)}</div></div>`
+          ? `<div class="document-section">Tarifas SSST</div><div class="document-meta"><div><b>Plan:</b> ${doc.plan === "BASICO" ? "Básico" : "Integral"}</div><div><b>Gestión:</b> ${ssstModalityLabel(doc.modality)}</div><div><b>Trabajadores:</b> ${doc.workers}</div><div><b>Inversión inicial:</b> ${fmtUSD(doc.initial)}</div><div><b>Mensualidad:</b> ${fmtUSD(doc.monthly)}</div><div><b>Mensualidades del período (${doc.durationMonths || ssstMonthsForModality(doc.modality)} meses):</b> ${fmtUSD(doc.monthly * (doc.durationMonths || ssstMonthsForModality(doc.modality)))}</div><div><b>Total del período:</b> ${fmtUSD(doc.total)}</div></div>`
           : `<table class="quote-table"><thead><tr><th>Servicio / pack</th><th>Cantidad</th><th>Unitario</th><th>Subtotal</th></tr></thead><tbody>${(doc.items || []).map((item) => `<tr><td>${escHtml(item.concept)}</td><td>${item.quantity}</td><td>${fmtUSD(item.unitPrice)}</td><td>${fmtUSD(item.subtotal)}</td></tr>`).join("")}</tbody></table>`;
         const tariffDetails = doc.section === "eventual" && TARIFAS_EVENTUAL[doc.tariffTier]
           ? `<div class="document-meta"><div><b>Tarifa aplicada:</b> ${escHtml(TARIFAS_EVENTUAL[doc.tariffTier])}</div></div>`
@@ -2855,13 +2857,9 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
         state.clientName = state.company.name;
         state.workers = proposal.workers;
         state.plan = proposal.plan;
-        state.ssstMode = proposal.modality;
-        state.eventName = proposal.eventName || "";
-        state.eventCount = proposal.eventCount || 1;
-        state.eventRate = proposal.eventRate || 0;
-        state.eventWorkerRate = proposal.eventWorkerRate || 0;
-        state.ssstInitialOverride = proposal.modality === "MENSUAL" ? proposal.initial : "";
-        state.ssstMonthlyOverride = proposal.modality === "MENSUAL" ? proposal.monthly : "";
+        state.ssstMode = normalizeSsstModality(proposal.modality);
+        state.ssstInitialOverride = proposal.initial;
+        state.ssstMonthlyOverride = proposal.monthly;
         state.currentDocument = null;
         state.notice = "Propuesta SSST cargada para preparar el contrato.";
         allowContractSectionEntry = true;
@@ -2938,22 +2936,13 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
         ];
         lines.push("", "Servicios incluidos:");
         getSsstOfferings(calc.plan).forEach((offering) => lines.push(`- ${offering}`));
-        if (calc.modality === "EVENTO") {
-          lines.push(
-            `Modalidad: Evento / jornada (${calc.eventName || "Jornada médica ocupacional"})`,
-            `Cantidad de eventos: ${calc.eventCount}`,
-            `Tarifa por evento: ${fmtUSD(calc.eventRate)}`,
-            `Subtotal de eventos: ${fmtUSD(calc.initial)}`,
-            `Adicional por trabajadores: ${fmtUSD(calc.monthly)}`,
-            `Total de la cotización: ${fmtUSD(calc.total)}`
-          );
-        } else {
-          lines.push(
-            "Modalidad: Gestión mensual",
-            `Inversión inicial: ${fmtUSD(calc.initial)}`,
-            `Mensualidad: ${fmtUSD(calc.monthly)}`
-          );
-        }
+        lines.push(
+          `Gestión: ${ssstModalityLabel(calc.modality)} (${calc.durationMonths} ${calc.durationMonths === 1 ? "mes" : "meses"})`,
+          `Inversión inicial: ${fmtUSD(calc.initial)}`,
+          `Mensualidad: ${fmtUSD(calc.monthly)}`,
+          `Mensualidades del período: ${fmtUSD(calc.monthly * calc.durationMonths)}`,
+          `Total del período: ${fmtUSD(calc.total)}`
+        );
         if (company.note) lines.push(`Condiciones especiales: ${company.note}`);
         lines.push(
           "",
@@ -3071,9 +3060,8 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
       function renderSsstClauses(d) {
         const fechaLarga = formatLongDate(d.date);
         const planNombre = d.plan === "BASICO" ? "PLAN SSST BÁSICO" : "PLAN SSST INTEGRAL";
-        const tablaSsstDoc = d.modalidad === "EVENTO"
-          ? `<table class="quote-table"><thead><tr><th>Concepto del Servicio SSST (Por Evento)</th><th>Detalle</th><th>Monto</th></tr></thead><tbody><tr><td>${escHtml(d.nombreEvento || "Jornada / Operativo Médico Ocupacional")}</td><td>${d.cantEventos || 1} evento(s) × ${fmtUSD(d.tarifaEvento || 0)}</td><td>${fmtUSD(d.inicial)}</td></tr>${Number(d.adicionalTrab || 0) > 0 ? `<tr><td>Atención adicional por trabajador</td><td>${d.trabajadores} × ${fmtUSD(d.adicionalTrab)}</td><td>${fmtUSD(d.mensual)}</td></tr>` : ""}<tr><td colspan="2"><b>Total general del evento SSST</b></td><td><b>${fmtUSD(d.totalGeneral)}</b></td></tr></tbody></table>`
-          : `<table class="quote-table"><thead><tr><th>Concepto tarifario (${escHtml(planNombre)})</th><th>Base de cálculo</th><th>Monto</th></tr></thead><tbody><tr><td>Inversión inicial por gestión SSST</td><td>${d.trabajadores} trabajador(es)</td><td>${fmtUSD(d.inicial)}</td></tr><tr><td>Honorarios mensuales por gestión SSST</td><td>${d.trabajadores} trabajador(es)</td><td>${fmtUSD(d.mensual)}</td></tr><tr><td colspan="2"><b>Total inversión inicial SSST</b></td><td><b>${fmtUSD(d.totalGeneral)}</b></td></tr></tbody></table>`;
+        const durationMonths = Number(d.mesesGestion) || ssstMonthsForModality(d.modalidad);
+        const tablaSsstDoc = `<table class="quote-table"><thead><tr><th>Concepto tarifario (${escHtml(planNombre)})</th><th>Base de cálculo</th><th>Monto</th></tr></thead><tbody><tr><td>Inversión inicial por gestión SSST</td><td>${d.trabajadores} trabajador(es)</td><td>${fmtUSD(d.inicial)}</td></tr><tr><td>Honorarios mensuales por gestión SSST</td><td>${d.trabajadores} trabajador(es) × ${durationMonths} ${durationMonths === 1 ? "mes" : "meses"}</td><td>${fmtUSD(d.mensual * durationMonths)}</td></tr><tr><td colspan="2"><b>Total del período (${ssstModalityLabel(d.modalidad)})</b></td><td><b>${fmtUSD(d.totalGeneral)}</b></td></tr></tbody></table>`;
         return `<div class="doc-section-h">Cláusula Primera: Objeto del Contrato y Marco Legal Regulatorio</div>
           <p class="doc-p">
             <b>MÉDICO EXPRESS, C.A.</b> prestará los servicios especializados de administración, asesoría legal-técnica y gestión operativa del Servicio de Seguridad y Salud en el Trabajo (SSST) Mancomunado Tipo II (${escHtml(planNombre)}) a favor de <b>LA ENTIDAD DE TRABAJO</b>, de conformidad con lo establecido en la Ley Orgánica de Prevención, Condiciones y Medio Ambiente de Trabajo (LOPCYMAT), su Reglamento Parcial, las Normas Técnicas INPSASEL NT-02-2008 (Declaración de Enfermedad Ocupacional), NT-03-2016 (Servicios de Seguridad y Salud en el Trabajo) y NT-04-2023 (Programa de Seguridad y Salud en el Trabajo), y demás disposiciones legales, reglamentarias y sub-legales aplicables. Asimismo, <b>LA ENTIDAD DE TRABAJO</b> autoriza expresamente a <b>MÉDICO EXPRESS, C.A.</b> para la gestión, tramitación y formalización del correspondiente registro del SSST Mancomunado Tipo II ante el Instituto Nacional de Prevención, Salud y Seguridad Laborales (INPSASEL).
@@ -3234,9 +3222,8 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
           direccion: state.company.address, indole: state.company.activity, contacto: state.company.contact,
           repLegal: state.company.legalRep, cedulaRep: state.company.legalId, telefono: state.company.phone,
           correo: state.company.email, notaPersonalizada: state.company.note, trabajadores: calc.workers,
-          plan: calc.plan, modalidad: calc.modality, nombreEvento: calc.eventName || "",
-          cantEventos: calc.eventCount || 0, tarifaEvento: calc.eventRate || 0,
-          adicionalTrab: calc.eventWorkerRate || 0, inicial: calc.initial, mensual: calc.monthly,
+          plan: calc.plan, modalidad: calc.modality, mesesGestion: calc.durationMonths,
+          inicial: calc.initial, mensual: calc.monthly,
           totalGeneral: calc.total
         };
       }
@@ -3272,9 +3259,10 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
           `RIF: ${company.rif || doc.rif || "No indicado"}`,
           `Trabajadores: ${doc.trabajadores || 0}`,
           `Plan: ${doc.plan === "BASICO" ? "Básico" : "Integral"}`,
-          `Modalidad: ${doc.modalidad === "EVENTO" ? "Por evento" : "Gestión mensual"}`,
+          `Gestión: ${ssstModalityLabel(doc.modalidad)} (${Number(doc.mesesGestion) || ssstMonthsForModality(doc.modalidad)} meses)`,
           `Inversión inicial: ${fmtUSD(doc.inicial)}`,
           `Mensualidad / adicional: ${fmtUSD(doc.mensual)}`,
+          `Total del período: ${fmtUSD(doc.totalGeneral)}`,
           "",
           "El contrato completo se firma físicamente. Adjunta el PDF del contrato a este mensaje antes de enviarlo.",
           "MÉDICO EXPRESS, C.A. · Puerto Ordaz, Estado Bolívar."
@@ -3379,7 +3367,7 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
           <p class="document-copy">El contrato aplica únicamente a servicios SSST. Baremos generales y packs se documentan solo mediante propuesta.</p>
           <div class="form-grid"><div class="control-group"><label for="contractWorkers">Trabajadores</label><input id="contractWorkers" type="number" min="1" max="250" value="${calc.workers}" oninput="state.workers = this.value; updateSsstPreview()" onchange="state.workers = Math.max(1, Math.min(250, Number.parseInt(this.value, 10) || 1)); renderView()" /></div>
           <div class="control-group"><label for="contractPlan">Plan SSST</label><select id="contractPlan" onchange="state.plan = this.value; renderView()"><option value="INTEGRAL" ${state.plan === "INTEGRAL" ? "selected" : ""}>Integral</option><option value="BASICO" ${state.plan === "BASICO" ? "selected" : ""}>Básico</option></select></div></div>
-          <div class="summary-grid"><div class="metric-box"><div class="metric-label">Total inicial</div><div class="metric-value" id="contractTotalValue">${fmtUSD(calc.total)}</div></div><div class="metric-box"><div class="metric-label">Mensualidad</div><div class="metric-value" id="contractMonthlyValue">${fmtUSD(calc.monthly)}</div></div></div>
+          <div class="summary-grid"><div class="metric-box"><div class="metric-label">${ssstModalityLabel(calc.modality)} (${calc.durationMonths} ${calc.durationMonths === 1 ? "mes" : "meses"})</div><div class="metric-value" id="contractTotalValue">${fmtUSD(calc.total)}</div></div><div class="metric-box"><div class="metric-label">Inversión inicial + mensualidad</div><div class="metric-value">${fmtUSD(calc.initial)} + ${fmtUSD(calc.monthly)} × ${calc.durationMonths}</div></div><div class="metric-box"><div class="metric-label">Mensualidad</div><div class="metric-value" id="contractMonthlyValue">${fmtUSD(calc.monthly)}</div></div></div>
           <button class="btn-primary" onclick="saveContract()">Guardar y Generar Contrato SSST</button><span class="status-note">${escHtml(state.notice)}</span></div>
           ${state.currentDocument && state.currentDocument.type === "CONTRATO SSST" ? renderContractDocument(state.currentDocument) : ""}`;
       }
