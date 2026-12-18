@@ -228,6 +228,31 @@
       border-radius: 999px;
     }
 
+    .category-chip-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 10px 0 14px;
+    }
+
+    .category-chip {
+      border: 1px solid #bfd0e3;
+      border-radius: 999px;
+      padding: 7px 12px;
+      background: #fff;
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .category-chip:hover,
+    .category-chip[aria-pressed="true"] {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #fff;
+    }
+
     .summary-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
@@ -2646,11 +2671,11 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
         const quote = calculateDiscountedTotal(subtotal, state.eventualDiscountPercent);
         return `<div class="card"><div class="card-header"><h2>Propuesta Eventual — Baremos Oficiales</h2><span class="pill">${state.baremoItems.length} servicio(s)</span></div>
           <div class="form-grid"><div class="control-group"><label for="baremoTier">Tarifa de propuesta eventual</label><select id="baremoTier" onchange="setBaremoTier(this.value)">${Object.entries(TARIFAS_EVENTUAL).map(([key, label]) => `<option value="${key}" ${key === state.baremoTier ? "selected" : ""}>${escHtml(label)}</option>`).join("")}</select></div>
-          <div class="control-group"><label for="baremoCategory">Categoría del baremo</label><select id="baremoCategory" onchange="setBaremoCategory(this.value)">${categories.map((key) => `<option value="${escHtml(key)}" ${key === state.baremoCategory ? "selected" : ""}>${escHtml(categoryLabel(key))}</option>`).join("")}</select></div>
-          <div class="control-group"><label for="baremoSelect">Servicio / perfil / procedimiento seleccionado</label><select id="baremoSelect" onchange="setBaremoSelection(this.value)">${options.map((item, index) => `<option value="${index}" ${index === Number(state.baremoIndex) ? "selected" : ""}>${escHtml(item.grupo ? item.grupo + " — " : "")}${escHtml(item.label)} (${fmtUSD(precioBaremo(item))})</option>`).join("")}</select></div>
+          <div class="control-group"><label for="baremoSelect">Servicio para carga manual</label><select id="baremoSelect" onchange="setBaremoSelection(this.value)">${options.map((item, index) => `<option value="${index}" ${index === Number(state.baremoIndex) ? "selected" : ""}>${escHtml(item.grupo ? item.grupo + " — " : "")}${escHtml(item.label)} (${fmtUSD(precioBaremo(item))})</option>`).join("")}</select></div>
           <div class="control-group"><label for="baremoQty">Cantidad para agregar manualmente</label><input id="baremoQty" type="number" min="1" value="${state.baremoQty}" oninput="state.baremoQty = this.value" /></div>
           <div class="control-group"><label for="baremoPrice">Monto unitario ($) manual</label><input id="baremoPrice" type="number" min="0" step="0.01" value="${Number(state.baremoPrice ?? precioBaremo(selected) ?? 0).toFixed(2)}" oninput="setBaremoPrice(this.value)" /></div>
           <div class="empty-note">Bronce, VIP, Contado y Crédito aplican a la lista vigente de diciembre de 2026. Los baremos complementarios fuera de esa lista conservan sus precios registrados.</div></div>
+          <h3>Categorías del baremo</h3><div class="category-chip-list" role="group" aria-label="Categorías del baremo">${categories.map((key) => `<button type="button" class="category-chip" aria-pressed="${key === state.baremoCategory}" onclick="setBaremoCategory('${escHtml(key)}')">${escHtml(categoryLabel(key))}</button>`).join("")}</div>
           <h3>Lista de servicios disponibles</h3>${renderCatalogPicker(options, "baremo")}
           <div class="form-grid"><div class="control-group"><label for="baremoDescription">Descripción / alcance (editable)</label><input id="baremoDescription" value="${escHtml(state.baremoDescription || (selected && selected.label) || "")}" oninput="state.baremoDescription = this.value" placeholder="Describe el servicio" /></div>
           <div class="controls-row" style="align-self:end"><button class="btn-primary" onclick="addBaremoItem()">Agregar servicio</button><button class="btn-primary" onclick="state.baremoItems = []; renderView()">Vaciar lista</button></div></div>
@@ -2699,7 +2724,7 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
         const items = calc.modality === "EVENTO"
           ? [{ concept: calc.eventName || "Jornada / operativo", quantity: calc.eventCount, unitPrice: calc.eventRate, subtotal: calc.eventCount * calc.eventRate }]
           : [{ concept: "Inversión inicial por gestión SSST", quantity: 1, unitPrice: calc.initial, subtotal: calc.initial }, { concept: "Honorarios mensuales por gestión SSST", quantity: 1, unitPrice: calc.monthly, subtotal: calc.monthly }];
-        return { id: `ME-SSST-${Date.now().toString().slice(-8)}`, type: "PROPUESTA SSST", section: "ssst", date: new Date().toISOString().slice(0, 10), company: { ...state.company }, ...calc, items, note: state.company.note || "", signature: "" };
+        return { id: `ME-SSST-${Date.now().toString().slice(-8)}`, type: "PROPUESTA SSST", section: "ssst", date: new Date().toISOString().slice(0, 10), company: { ...state.company }, ...calc, offerings: getSsstOfferings(calc.plan), items, note: state.company.note || "", signature: "" };
       }
 
       function saveCurrentProposal(type) {
@@ -2747,6 +2772,26 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
         return `<div class="document-header"><img src="${ME_LOGO_URL}" alt="Logo Médico Express" onerror="this.style.display='none'" /><div><strong>MÉDICO EXPRESS, C.A.</strong><div>RIF: J-40843158-0 · Seguridad y Salud en el Trabajo</div><div>Puerto Ordaz, Estado Bolívar</div></div></div>`;
       }
 
+      function getSsstOfferings(plan) {
+        const common = [
+          "Evaluación médica preempleo (Art. 27 NT 03-2016): evaluación médica laboral con goniometría, evaluación odontológica, examen físico, agudeza visual Snellen, historia clínica, hematología completa y certificado de aptitud laboral.",
+          "Evaluación médica prevacacional (Art. 29 NT 03-2016): evaluación médica laboral con goniometría, evaluación odontológica, examen físico, agudeza visual Snellen, historia clínica, hematología completa y certificado de aptitud laboral.",
+          "Evaluación médica postvacacional (Art. 30 Norma Técnica INPSASEL): examen físico y agudeza visual Snellen.",
+          "Evaluación médica postempleo (Art. 28 Norma Técnica INPSASEL): examen físico y agudeza visual Snellen.",
+          "Evaluación médica posterior a reposo (Art. 31 Norma Técnica INPSASEL): evaluación médica laboral con examen físico.",
+          "Programa de prevención y sistema de vigilancia epidemiológica (Art. 34 RPLOPCYMAT), con consultas médicas generales ilimitadas para prevención de salud o malestares."
+        ];
+        if (plan !== "BASICO") {
+          common[0] = common[0].replace("hematología completa y certificado", "hematología completa, glicemia, examen de orina, colesterol, triglicéridos y certificado");
+          common[1] = common[1].replace("hematología completa y certificado", "hematología completa, glicemia, examen de orina, colesterol, triglicéridos y certificado");
+          common.push(
+            "Atención en la sala de emergencia de nuestra clínica durante el horario laboral, con médicos traumatólogo, internista y cirujano; rayos X y ecografía por emergencia; curas de heridas y medicamentos analgésicos.",
+            "Servicio de ambulancia y atención médica en el lugar de trabajo."
+          );
+        }
+        return common;
+      }
+
       function printDocument(button) {
         const documentSheet = button.closest(".document-sheet");
         if (!documentSheet) {
@@ -2769,6 +2814,7 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
 
       function renderProposalDocument(doc) {
         const company = doc.company || {};
+        const ssstOfferings = doc.section === "ssst" ? (doc.offerings || getSsstOfferings(doc.plan)) : [];
         const companyDetails = doc.section === "ssst"
           ? `<div class="document-meta"><div><b>Empresa:</b> ${escHtml(company.name)}</div><div><b>RIF:</b> ${escHtml(company.rif || "N/A")}</div><div><b>Representante:</b> ${escHtml(company.legalRep || "N/A")} (${escHtml(company.legalId || "N/A")})</div><div><b>Teléfono / correo:</b> ${escHtml(company.phone || "N/A")} · ${escHtml(company.email || "N/A")}</div><div><b>Dirección:</b> ${escHtml(company.address || "N/A")}</div><div><b>Actividad:</b> ${escHtml(company.activity || "N/A")}</div></div>`
           : `<div class="document-meta"><div><b>Empresa:</b> ${escHtml(company.name || "N/A")}</div><div><b>Teléfono:</b> ${escHtml(company.phone || "N/A")}</div><div><b>Correo:</b> ${escHtml(company.email || "N/A")}</div></div>`;
@@ -2779,6 +2825,9 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
           ? `<div class="document-meta"><div><b>Tarifa aplicada:</b> ${escHtml(TARIFAS_EVENTUAL[doc.tariffTier])}</div></div>`
           : "";
         const generalQuoteTotals = doc.section === "ssst" ? "" : `<div class="document-meta"><div><b>Subtotal antes del descuento:</b> ${fmtUSD(doc.subtotal ?? doc.total)}</div><div><b>Descuento aplicado (${Number(doc.discountPercent) || 0}%):</b> −${fmtUSD(doc.discountAmount)}</div><div><b>Total final:</b> ${fmtUSD(doc.total)}</div></div>`;
+        const offeredServices = doc.section === "ssst"
+          ? `<div class="document-section">Lo que ofrecemos — Plan ${doc.plan === "BASICO" ? "Básico" : "Integral"}</div><ul class="doc-ul">${ssstOfferings.map((item) => `<li>${escHtml(item)}</li>`).join("")}</ul>`
+          : "";
         const signature = doc.signature
           ? `<div class="signature-box"><img src="${doc.signature}" alt="Firma de Médico Express" style="max-width:100%;max-height:100px;margin:auto" /></div>`
           : `<div class="signature-box no-print" style="display:block;min-height:0"><b>Firma digital — Médico Express, C.A.</b><canvas id="proposalSignatureCanvas" class="signature-canvas" width="680" height="224"></canvas><div class="controls-row"><button class="btn-primary" onclick="confirmProposalSignature()">Confirmar firma</button><button class="btn-primary" onclick="clearProposalSignature()">Limpiar</button></div></div><div class="signature-box print-signature"><div class="signature-line"><b>POR MÉDICO EXPRESS, C.A.</b><br/>Director Médico / Presidente · RIF: J-40843158-0</div></div>`;
@@ -2789,7 +2838,7 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
             : "";
         return `<div class="document-sheet">${renderDocumentHeader()}<h2 class="document-title">${doc.section === "ssst" ? "PROPUESTA TÉCNICA Y ECONÓMICA SSST" : escHtml(doc.type)}</h2><div style="text-align:center;font-size:12px">Cotización N° ${escHtml(doc.id)} · Fecha: ${escHtml(doc.date)}</div>
           ${companyDetails}
-          ${details}${tariffDetails}${generalQuoteTotals}${doc.section === "ssst" && doc.note ? `<p class="document-copy"><b>Condiciones especiales:</b> ${escHtml(doc.note)}</p>` : ""}
+          ${details}${tariffDetails}${generalQuoteTotals}${offeredServices}${doc.section === "ssst" && doc.note ? `<p class="document-copy"><b>Condiciones especiales:</b> ${escHtml(doc.note)}</p>` : ""}
           <div class="document-section">Condiciones comerciales</div><p class="document-copy">Validez de quince (15) días continuos. Los montos en USD podrán cancelarse en divisas o en bolívares a la tasa oficial BCV vigente al momento del pago. Esta propuesta comprende únicamente los servicios detallados.</p>
           <div class="signature-grid single">${signature}</div><div class="controls-row no-print">${doc.section === "ssst" && state.activeSection === "ssst" ? `<button class="btn-primary" onclick="prepareContractFromProposal('${escHtml(doc.id)}')">Preparar Contrato SSST</button>` : ""}<button class="btn-primary" onclick="printDocument(this)">Imprimir / Guardar PDF</button>${shareButtons}</div></div>`;
       }
@@ -2887,6 +2936,8 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
           `Trabajadores: ${calc.workers}`,
           `Plan: ${calc.plan === "BASICO" ? "Básico" : "Integral"}`
         ];
+        lines.push("", "Servicios incluidos:");
+        getSsstOfferings(calc.plan).forEach((offering) => lines.push(`- ${offering}`));
         if (calc.modality === "EVENTO") {
           lines.push(
             `Modalidad: Evento / jornada (${calc.eventName || "Jornada médica ocupacional"})`,
@@ -2998,7 +3049,16 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
         }
         if (method === "email") {
           const subject = `${doc ? doc.type : "Propuesta SSST"} - ${company.name || "Empresa"}`;
-          window.location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
+          openGmailCompose(email, subject, text);
+        }
+      }
+
+      function openGmailCompose(email, subject, body) {
+        const query = new URLSearchParams({ view: "cm", fs: "1", to: email, su: subject, body });
+        const openedWindow = window.open(`https://mail.google.com/mail/?${query.toString()}`, "_blank");
+        if (!openedWindow) {
+          state.notice = "El navegador bloqueó la ventana de Gmail. Permite ventanas emergentes e inténtalo de nuevo.";
+          renderView();
         }
       }
 
@@ -3231,7 +3291,7 @@ DELIVERY CARRO|SERVICIO DE DELIVERY POR 15 MINUTOS CARRO|20|16|27|35.1
         }
         if (method === "email") {
           const subject = `Contrato SSST ${doc.id} - ${company.name || doc.empresa || "Empresa"}`;
-          window.location.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`;
+          openGmailCompose(email, subject, text);
         }
       }
 
